@@ -47,7 +47,7 @@ func TestNewClientAppliesDefaultTimeouts(t *testing.T) {
 	}
 }
 
-func TestStatePayloadJSON(t *testing.T) {
+func TestStatePayloadTopLevel(t *testing.T) {
 	payload := StatePayload{
 		Values: map[string]any{
 			"salt_remaining": 250,
@@ -56,22 +56,29 @@ func TestStatePayloadJSON(t *testing.T) {
 		LastSeen: testLastSeen,
 	}
 
-	data, err := json.Marshal(payload)
+	data, err := json.Marshal(payload.TopLevel())
 	if err != nil {
 		t.Fatalf("Failed to marshal StatePayload: %v", err)
 	}
 
-	var decoded StatePayload
+	// Entity values must be flattened to the root: HA templates resolve
+	// value_json.values against the builtin dict method, not a key.
+	var decoded map[string]any
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatalf("Failed to unmarshal StatePayload: %v", err)
 	}
 
-	if decoded.LastSeen != payload.LastSeen {
-		t.Errorf("Expected LastSeen %s, got %s", payload.LastSeen, decoded.LastSeen)
+	if got := decoded["salt_remaining"]; got != float64(250) {
+		t.Errorf("salt_remaining = %v, want 250", got)
 	}
-
-	if len(decoded.Values) != len(payload.Values) {
-		t.Errorf("Expected %d values, got %d", len(payload.Values), len(decoded.Values))
+	if got := decoded["time"]; got != "12:34:56" {
+		t.Errorf("time = %v, want 12:34:56", got)
+	}
+	if got := decoded["lastseen"]; got != testLastSeen {
+		t.Errorf("lastseen = %v, want %s", got, testLastSeen)
+	}
+	if _, has := decoded["values"]; has {
+		t.Error("State payload must not nest values under a \"values\" key")
 	}
 }
 
@@ -385,25 +392,25 @@ func TestStatePayloadValueTypes(t *testing.T) {
 		LastSeen: testLastSeen,
 	}
 
-	data, err := json.Marshal(payload)
+	data, err := json.Marshal(payload.TopLevel())
 	if err != nil {
 		t.Fatalf("Failed to marshal: %v", err)
 	}
 
-	var decoded StatePayload
+	var decoded map[string]any
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatalf("Failed to unmarshal: %v", err)
 	}
 
 	// JSON numbers decode as float64
-	if reading, ok := decoded.Values["salt_remaining"].(float64); !ok || reading != 12345 {
-		t.Errorf("Expected salt_remaining 12345, got %v (%T)", decoded.Values["salt_remaining"], decoded.Values["salt_remaining"])
+	if reading, ok := decoded["salt_remaining"].(float64); !ok || reading != 12345 {
+		t.Errorf("Expected salt_remaining 12345, got %v (%T)", decoded["salt_remaining"], decoded["salt_remaining"])
 	}
-	if reading, ok := decoded.Values["present_flow"].(float64); !ok || reading != 123.456 {
-		t.Errorf("Expected present_flow 123.456, got %v (%T)", decoded.Values["present_flow"], decoded.Values["present_flow"])
+	if reading, ok := decoded["present_flow"].(float64); !ok || reading != 123.456 {
+		t.Errorf("Expected present_flow 123.456, got %v (%T)", decoded["present_flow"], decoded["present_flow"])
 	}
-	if reading, ok := decoded.Values["regen_active"].(string); !ok || reading != "ON" {
-		t.Errorf("Expected regen_active 'ON', got %v (%T)", decoded.Values["regen_active"], decoded.Values["regen_active"])
+	if reading, ok := decoded["regen_active"].(string); !ok || reading != "ON" {
+		t.Errorf("Expected regen_active 'ON', got %v (%T)", decoded["regen_active"], decoded["regen_active"])
 	}
 }
 

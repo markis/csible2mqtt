@@ -72,7 +72,7 @@ func TestGenerateDiscoveryPayload(t *testing.T) {
 	if salt.UniqueID != testDeviceID+"_salt_remaining" {
 		t.Errorf("Expected unique id '%s', got '%s'", testDeviceID+"_salt_remaining", salt.UniqueID)
 	}
-	if salt.ValueTemplate != "{{ value_json.values.salt_remaining }}" {
+	if salt.ValueTemplate != "{{ value_json.salt_remaining }}" {
 		t.Errorf("Expected salt value template, got '%s'", salt.ValueTemplate)
 	}
 	if salt.UnitOfMeasurement != "lb" {

@@ -5,9 +5,24 @@ import (
 )
 
 // StatePayload represents the MQTT state message payload for a device.
+// Entity values are flattened to the top level: Home Assistant's template
+// engine resolves attribute-style lookups against Python dict methods
+// first, so nesting values under a key named "values" silently resolves to
+// the builtin dict.values() method and renders every entity unknown.
 type StatePayload struct {
-	Values   map[string]any `json:"values"`   // Entity object ID -> value
+	Values   map[string]any `json:"-"`      // Flattened into the payload root
 	LastSeen string         `json:"lastseen"` // ISO 8601 timestamp
+}
+
+// TopLevel returns the payload with entity values flattened to the root,
+// alongside the last-seen timestamp.
+func (s StatePayload) TopLevel() map[string]any {
+	payload := make(map[string]any, len(s.Values)+1)
+	for key, value := range s.Values {
+		payload[key] = value
+	}
+	payload["lastseen"] = s.LastSeen
+	return payload
 }
 
 // HADiscoveryPayload represents Home Assistant auto-discovery payload.

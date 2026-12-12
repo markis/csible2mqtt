@@ -332,7 +332,8 @@ func (c *Controller) processMessage(msg *decoder.Message) error {
 		return fmt.Errorf("%w: %s", ErrDeviceNotFound, msg.DeviceID)
 	}
 
-	// Create state payload
+	// Create state payload with entity values flattened to the top level
+	// (nested "values" collides with the template engine's dict methods).
 	statePayload := mqtt.StatePayload{
 		Values:   msg.State,
 		LastSeen: time.Now().Format(time.RFC3339),
@@ -340,7 +341,7 @@ func (c *Controller) processMessage(msg *decoder.Message) error {
 
 	// Publish state (retained so HA sees last known value after restart)
 	stateTopic := discovery.GenerateStateTopic(c.config.MQTT.BaseTopic, msg.DeviceID)
-	if err := c.mqttClient.Publish(stateTopic, statePayload, 1, true); err != nil {
+	if err := c.mqttClient.Publish(stateTopic, statePayload.TopLevel(), 1, true); err != nil {
 		return fmt.Errorf("failed to publish state: %w", err)
 	}
 

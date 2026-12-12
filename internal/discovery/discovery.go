@@ -173,7 +173,7 @@ func GenerateDiscoveryPayload(baseTopic string, device *config.DeviceConfig, pro
 		component := mqtt.Component{
 			Platform:          e.Platform,
 			Name:              e.Name,
-			ValueTemplate:     fmt.Sprintf("{{ value_json.values.%s }}", e.ObjectID),
+			ValueTemplate:     fmt.Sprintf("{{ value_json.%s }}", e.ObjectID),
 			UniqueID:          deviceID + "_" + e.ObjectID,
 			DeviceClass:       e.DeviceClass,
 			StateClass:        e.StateClass,

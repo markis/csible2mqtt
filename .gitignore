@@ -7,3 +7,4 @@ coverage.*
 /csibledump
 /config.yaml
 /deploy/
+/diag/
