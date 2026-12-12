@@ -146,7 +146,7 @@ logger.Error("Failed to connect", "error", err)
 Two Chandler Systems device protocols are supported, selected by the GATT profile the device exposes after connecting:
 
 - **Legacy View** (`internal/decoder/legacyview.go`, `legacy_session.go`): Legacy View valves (CS_Meter_Soft, EVB019/EVB034) over the Nordic UART Service. Hello (20x 0x74) → seed challenge → PIN login (fixed header + bitwise-rotation-obfuscated seed XORed with PIN digits) → get-data (20x 0x75) → dashboard/advanced/history packets. One poll per connection; the valve stops accepting writes when idle, so each poll cycle reconnects. Ported from the pycsmeter reference client.
-- **Signature** (`internal/decoder/session.go`, `transport.go`, `queue.go`, `state.go`): Signature valves (C2_ prefix) over the custom CSI GATT service. Packet framing (header bits, CRC-16 CCITT-FALSE variant, seed 0xFFFF, little-endian on the wire), TX queue (1500 ms ACK timeout, 3000 ms response timeout, 4 retries), framed JSON stream, 17-byte API token auth, 30 s handshake / 10 s silence watchdogs. Mirrors Chandler Systems' reference implementation ([ChandlerSystems/csi-ble-ha-bridge](https://github.com/ChandlerSystems/csi-ble-ha-bridge), a local checkout at `../csi-ble-ha-bridge`) and the official [Signature-API-Guide](https://github.com/ChandlerSystems/Signature-API-Guide).
+- **Signature** (`internal/decoder/session.go`, `transport.go`, `queue.go`, `state.go`): Signature valves (C2_ prefix) over the custom CSI GATT service. Packet framing (header bits, CRC-16 CCITT-FALSE variant, seed 0xFFFF, little-endian on the wire), TX queue (1500 ms ACK timeout, 3000 ms response timeout, 4 retries), framed JSON stream, 17-byte API token auth, 30 s handshake / 10 s silence watchdogs. Mirrors Chandler Systems' reference implementation ([ChandlerSystems/csi-ble-ha-bridge](https://github.com/ChandlerSystems/csi-ble-ha-bridge)) and the official [Signature-API-Guide](https://github.com/ChandlerSystems/Signature-API-Guide).
 
 The hardware (BLE) layer is isolated behind interfaces so tests never need a Bluetooth adapter:
 
@@ -201,6 +201,6 @@ Key dependencies:
 2. Ensure linting passes: `make lint`
 3. For config changes, update both JSON and YAML parsing (and `addon/config.yaml` schema)
 4. For MQTT changes, test Home Assistant discovery integration
-5. For protocol changes, cross-check against the reference implementation at `../csi-ble-ha-bridge` (github.com/ChandlerSystems/csi-ble-ha-bridge) and add decoder tests
+5. For protocol changes, cross-check against the reference implementation (github.com/ChandlerSystems/csi-ble-ha-bridge) and add decoder tests
 6. Update README.md if user-facing features change
 7. Consider backward compatibility for configuration files
