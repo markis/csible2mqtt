@@ -1,6 +1,7 @@
 package mqtt
 
 import (
+	"maps"
 	"time"
 )
 
@@ -10,17 +11,18 @@ import (
 // first, so nesting values under a key named "values" silently resolves to
 // the builtin dict.values() method and renders every entity unknown.
 type StatePayload struct {
-	Values   map[string]any `json:"-"`      // Flattened into the payload root
-	LastSeen string         `json:"lastseen"` // ISO 8601 timestamp
+	// Values holds the entity values; TopLevel flattens them into the
+	// payload root for publishing.
+	Values map[string]any
+	// LastSeen is the ISO 8601 timestamp of the update.
+	LastSeen string
 }
 
 // TopLevel returns the payload with entity values flattened to the root,
 // alongside the last-seen timestamp.
 func (s StatePayload) TopLevel() map[string]any {
 	payload := make(map[string]any, len(s.Values)+1)
-	for key, value := range s.Values {
-		payload[key] = value
-	}
+	maps.Copy(payload, s.Values)
 	payload["lastseen"] = s.LastSeen
 	return payload
 }
