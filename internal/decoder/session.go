@@ -49,7 +49,7 @@ type session struct {
 	queue     *queue
 	state     *valveState
 
-	notifications chan []byte
+	frames *notificationPump
 
 	initSent bool
 	authSent bool
@@ -71,19 +71,20 @@ func runSession(
 	emit emitFunc,
 ) error {
 	s := &session{
-		device:        device,
-		deviceAddr:    deviceAddr,
-		cfg:           cfg,
-		token:         token,
-		forceUpdate:   forceUpdate,
-		logger:        logger,
-		emit:          emit,
-		transport:     newTransport(),
-		state:         newValveState(),
-		notifications: make(chan []byte, notificationChanSize),
+		device:      device,
+		deviceAddr:  deviceAddr,
+		cfg:         cfg,
+		token:       token,
+		forceUpdate: forceUpdate,
+		logger:      logger,
+		emit:        emit,
+		transport:   newTransport(),
+		state:       newValveState(),
 	}
 
-	if err := device.SubscribeNotifications(s.handleNotification); err != nil {
+	s.frames = newNotificationPump(logger, deviceAddr)
+	defer s.frames.close()
+	if err := device.SubscribeNotifications(s.frames.callback); err != nil {
 		return fmt.Errorf("failed to subscribe to notifications: %w", err)
 	}
 
@@ -110,7 +111,7 @@ func runSession(
 			s.disconnect()
 			return fmt.Errorf("session canceled: %w", ctx.Err())
 
-		case data := <-s.notifications:
+		case data := <-s.frames.channel():
 			ev := s.transport.processFrame(data)
 			if ev.kind == eventNone {
 				continue
@@ -150,19 +151,6 @@ func runSession(
 			s.disconnect()
 			return fmt.Errorf("%w after %s", ErrLinkSilent, linkSilenceTimeout)
 		}
-	}
-}
-
-// handleNotification is called by the BLE stack on its own goroutine. It
-// copies the frame (buffers may be reused) and forwards it to the run loop.
-func (s *session) handleNotification(data []byte) {
-	buf := append([]byte(nil), data...)
-	select {
-	case s.notifications <- buf:
-	default:
-		// The run loop is wedged; drop the frame. The silence watchdog
-		// triggers a reconnect.
-		s.logger.Warn("Notification buffer full; dropping frame", "address", s.deviceAddr)
 	}
 }
 

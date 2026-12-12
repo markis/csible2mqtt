@@ -250,7 +250,7 @@ func (m *Manager) Connect(ctx context.Context, adv Advertisement) (Device, error
 		if result.err != nil {
 			return nil, fmt.Errorf("failed to connect to %s: %w", adv.Address, result.err)
 		}
-		return newCSIDevice(result.device)
+		return newCSIDevice(result.device, m.logger)
 	}
 }
 
@@ -262,6 +262,7 @@ type csiDevice struct {
 	readChar  bluetooth.DeviceCharacteristic
 	writeChar bluetooth.DeviceCharacteristic
 	profile   string
+	logger    *slog.Logger
 }
 
 // compile-time check that csiDevice implements Device.
@@ -297,9 +298,9 @@ var gattProfiles = []gattProfile{
 // newCSIDevice resolves the device's GATT profile and returns a usable
 // device. Both profiles are tried; the first one with a resolvable service
 // and characteristics wins.
-func newCSIDevice(device bluetooth.Device) (*csiDevice, error) {
+func newCSIDevice(device bluetooth.Device, logger *slog.Logger) (*csiDevice, error) {
 	for _, profile := range gattProfiles {
-		result, err := resolveProfile(device, profile)
+		result, err := resolveProfile(device, profile, logger)
 		if err != nil {
 			return nil, err
 		}
@@ -312,7 +313,7 @@ func newCSIDevice(device bluetooth.Device) (*csiDevice, error) {
 
 // resolveProfile resolves one GATT profile. It returns nil (without error)
 // when the device does not expose the profile's service.
-func resolveProfile(device bluetooth.Device, profile gattProfile) (*csiDevice, error) {
+func resolveProfile(device bluetooth.Device, profile gattProfile, logger *slog.Logger) (*csiDevice, error) {
 	serviceUUID, err := bluetooth.ParseUUID(profile.service)
 	if err != nil {
 		return nil, fmt.Errorf("invalid %s service UUID: %w", profile.name, err)
@@ -366,6 +367,7 @@ func resolveProfile(device bluetooth.Device, profile gattProfile) (*csiDevice, e
 		readChar:  readChar,
 		writeChar: writeChar,
 		profile:   profile.name,
+		logger:    logger,
 	}, nil
 }
 
@@ -408,8 +410,17 @@ func (d *csiDevice) WriteWithoutResponse(data []byte) error {
 // Profile reports the resolved GATT profile.
 func (d *csiDevice) Profile() string { return d.profile }
 
-// Disconnect terminates the BLE connection.
+// Disconnect terminates the BLE connection. Notifications are disabled
+// first: the BlueZ backend registers a D-Bus signal match per subscription
+// that is only removed by disabling, and BlueZ reuses characteristic
+// object paths across reconnects — an undisabled subscription would keep
+// receiving frames from every later connection to the same device.
 func (d *csiDevice) Disconnect() error {
+	if err := d.readChar.EnableNotifications(nil); err != nil {
+		// Cleanup is best effort: the characteristic may already be gone.
+		// The backend still removes its signal handlers when it errors.
+		d.logger.Warn("Failed to disable notifications during disconnect", "error", err)
+	}
 	if err := d.device.Disconnect(); err != nil {
 		return fmt.Errorf("failed to disconnect device: %w", err)
 	}

@@ -33,15 +33,9 @@ func runLegacySession(
 	logger *slog.Logger,
 	emit emitFunc,
 ) error {
-	notifications := make(chan []byte, notificationChanSize)
-	if err := device.SubscribeNotifications(func(data []byte) {
-		buf := append([]byte(nil), data...)
-		select {
-		case notifications <- buf:
-		default:
-			logger.Warn("Notification buffer full; dropping frame", "address", deviceAddr)
-		}
-	}); err != nil {
+	frames := newNotificationPump(logger, deviceAddr)
+	defer frames.close()
+	if err := device.SubscribeNotifications(frames.callback); err != nil {
 		return fmt.Errorf("failed to subscribe to notifications: %w", err)
 	}
 
@@ -52,7 +46,7 @@ func runLegacySession(
 	if err := device.WriteWithoutResponse(legacyHelloPacket); err != nil {
 		return fmt.Errorf("failed to send hello: %w", err)
 	}
-	helloData, err := waitLegacyPacket(ctx, notifications)
+	helloData, err := waitLegacyPacket(ctx, frames.channel())
 	if err != nil {
 		return fmt.Errorf("hello handshake failed: %w", err)
 	}
@@ -71,7 +65,7 @@ func runLegacySession(
 	if err := device.WriteWithoutResponse(login); err != nil {
 		return fmt.Errorf("failed to send login: %w", err)
 	}
-	loginData, waitErr := waitLegacyPacket(ctx, notifications)
+	loginData, waitErr := waitLegacyPacket(ctx, frames.channel())
 	if waitErr != nil {
 		return fmt.Errorf("login failed: %w", waitErr)
 	}
@@ -85,7 +79,7 @@ func runLegacySession(
 	logger.Info("Legacy login accepted", "address", deviceAddr)
 
 	// One get-data round trip per connection.
-	dashboard, advanced, history, pollErr := legacyPoll(ctx, device, notifications, logger)
+	dashboard, advanced, history, pollErr := legacyPoll(ctx, device, frames.channel(), logger)
 	if pollErr != nil {
 		return fmt.Errorf("poll failed: %w", pollErr)
 	}
@@ -106,7 +100,7 @@ func runLegacySession(
 func legacyPoll(
 	ctx context.Context,
 	device ble.Device,
-	notifications <-chan []byte,
+	frames <-chan []byte,
 	logger *slog.Logger,
 ) (legacyDashboard, legacyAdvanced, []byte, error) {
 	// An acknowledged write keeps CoreBluetooth's flow control happy on
@@ -116,7 +110,7 @@ func legacyPoll(
 		return legacyDashboard{}, legacyAdvanced{}, nil, fmt.Errorf("failed to request data: %w", err)
 	}
 
-	dashboardData, err := waitLegacyPacket(ctx, notifications)
+	dashboardData, err := waitLegacyPacket(ctx, frames)
 	if err != nil {
 		return legacyDashboard{}, legacyAdvanced{}, nil, err
 	}
@@ -125,7 +119,7 @@ func legacyPoll(
 		return legacyDashboard{}, legacyAdvanced{}, nil, err
 	}
 
-	advancedData, advWaitErr := waitLegacyPacket(ctx, notifications)
+	advancedData, advWaitErr := waitLegacyPacket(ctx, frames)
 	if advWaitErr != nil {
 		return legacyDashboard{}, legacyAdvanced{}, nil, advWaitErr
 	}
@@ -136,7 +130,7 @@ func legacyPoll(
 
 	chunks := make([][]byte, 0, legacyHistoryChunks)
 	for range legacyHistoryChunks {
-		chunk, chunkErr := waitLegacyPacket(ctx, notifications)
+		chunk, chunkErr := waitLegacyPacket(ctx, frames)
 		if chunkErr != nil {
 			return legacyDashboard{}, legacyAdvanced{}, nil, chunkErr
 		}
