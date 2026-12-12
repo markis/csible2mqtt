@@ -6,3 +6,4 @@ coverage.*
 # Debug binary
 /csibledump
 /config.yaml
+/deploy/
