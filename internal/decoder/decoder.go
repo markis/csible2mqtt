@@ -36,6 +36,9 @@ const (
 	reconnectDelayMax   = 5 * time.Second
 	// scanRestartBackoff bounds the delay before restarting a dead scan.
 	scanRestartBackoff = time.Second
+	// sessionSettleDelay gives the host controller time to finish tearing
+	// down a connection before the next clean reconnect.
+	sessionSettleDelay = 2 * time.Second
 	// msgChanSize buffers decoded messages for the controller.
 	msgChanSize = 32
 	// advChanSize buffers scan fan-out advertisements per supervisor.
@@ -371,10 +374,13 @@ func (d *Decoder) runSupervisor(ctx context.Context, deviceCfg *config.DeviceCon
 
 // sessionBackoffDelay returns the reconnect delay after a session ends.
 // Failed sessions use the exponential backoff ladder; clean poll cycles
-// reconnect immediately.
+// (the Legacy View one-shot protocol) reconnect after a short settle
+// delay so the host controller finishes tearing down the previous
+// connection — reconnecting immediately triggers BlueZ's
+// le-connection-abort-by-local.
 func sessionBackoffDelay(sessionErr error, current, maxDelay time.Duration) time.Duration {
 	if sessionErr == nil {
-		return 0
+		return sessionSettleDelay
 	}
 	return nextReconnectDelay(current, maxDelay)
 }
@@ -440,12 +446,13 @@ func (d *Decoder) waitForAdvertisement(ctx context.Context, deviceCfg *config.De
 }
 
 // connectDevice connects to an advertisement with the configured timeout.
+// The manager already adds the device address to its errors.
 func (d *Decoder) connectDevice(ctx context.Context, adv ble.Advertisement) (ble.Device, error) {
 	connectCtx, cancel := context.WithTimeout(ctx, d.config.BLE.ConnectTimeout())
 	defer cancel()
 	device, err := d.source.Connect(connectCtx, adv)
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to %s: %w", adv.Address, err)
+		return nil, fmt.Errorf("connect attempt failed: %w", err)
 	}
 	return device, nil
 }

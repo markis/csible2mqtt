@@ -364,3 +364,22 @@ func TestNextReconnectDelay(t *testing.T) {
 		t.Errorf("Zero cap should fall back to the default max, got %v", got)
 	}
 }
+
+// TestSessionBackoffDelay verifies that clean poll cycles settle before
+// reconnecting and failed sessions use the backoff ladder.
+func TestSessionBackoffDelay(t *testing.T) {
+	// errTestWrite is a static error reused from the queue tests.
+	sessionErr := errTestWrite
+
+	if got := sessionBackoffDelay(nil, 0, 5*time.Second); got != sessionSettleDelay {
+		t.Errorf("Clean session delay = %v, want %v", got, sessionSettleDelay)
+	}
+	// The settle delay replaces a grown ladder, so failed histories do not
+	// linger after a clean cycle.
+	if got := sessionBackoffDelay(nil, 5*time.Second, 5*time.Second); got != sessionSettleDelay {
+		t.Errorf("Clean session delay after failures = %v, want %v", got, sessionSettleDelay)
+	}
+	if got := sessionBackoffDelay(sessionErr, 0, 5*time.Second); got != reconnectDelayStart {
+		t.Errorf("Failed session delay = %v, want %v", got, reconnectDelayStart)
+	}
+}
