@@ -187,7 +187,19 @@ func (c *Controller) setupSignalHandling(ctx context.Context) {
 // setupMQTTHandlers configures MQTT event handlers.
 func (c *Controller) setupMQTTHandlers() {
 	c.mqttClient.SetOnConnectHandler(func() {
-		// Re-publish discovery on reconnect
+		// A broker disconnect fires the last will, publishing a retained
+		// "offline" that marks every entity unavailable. Every
+		// (re)connect must re-assert availability first, or entities stay
+		// unavailable until the next app restart even though data keeps
+		// flowing.
+		statusTopic := discovery.GenerateStatusTopic(c.config.MQTT.BaseTopic)
+		if err := c.mqttClient.Publish(statusTopic, "online", 1, true); err != nil {
+			c.logger.Warn("Failed to re-assert online status", "error", err)
+		} else {
+			c.logger.Info("MQTT connected; availability re-asserted")
+		}
+
+		// Re-publish discovery on reconnect.
 		c.publishDiscovery()
 	})
 
