@@ -1,0 +1,45 @@
+# Sample configuration for csible2mqtt.
+general:
+  sleep_for: 0
+  verbosity: info
+  health_check_enabled: true
+
+ble:
+  adapter: ""            # hci0, empty for the default adapter
+  scan_timeout_seconds: 30
+  connect_timeout_seconds: 30
+  device_retry_seconds: 5
+  packet_size: 128       # Max payload bytes per BLE packet chunk
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  user: ""
+  password: ""
+  base_topic: csi
+  tls:
+    enabled: false
+    insecure: false
+    ca: ""
+    cert: ""
+    keyfile: ""
+  homeassistant:
+    enabled: true
+    discovery_prefix: homeassistant
+    status_topic: homeassistant/status
+
+devices:
+  # Legacy View valve (CS_Meter_Soft): password is the btPP PIN from the
+  # valve's menu (default 1234).
+  - address: "AA:BB:CC:DD:EE:FF"
+    name: "Water Softener"
+    password: "1234"
+    poll_seconds: 60
+    icon: "mdi:water"
+    expire_after: 0
+    force_update: false
+
+  # Signature valve: auth_token instead of password.
+  # - address: "11:22:33:44:55:66"
+  #   name: "Signature Valve"
+  #   auth_token: "0123456789ABCDEF0123456789ABCDEF01"

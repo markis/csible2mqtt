@@ -1,0 +1,27 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-h", "localhost", "-t", "topic", "-C", "1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  csible2mqtt:
+    build:
+      context: ..
+      dockerfile: Containerfile
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    volumes:
+      - ./sample-config.yaml:/etc/csible2mqtt.yaml
+    # Real Bluetooth access requires the host's D-Bus socket and BlueZ:
+    #   network_mode: host
+    #   volumes:
+    #     - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket
+    # Without it, the app starts, fails to find the adapter, and retries.

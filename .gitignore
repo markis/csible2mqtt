@@ -1,0 +1,7 @@
+coverage.*
+
+# Binary output
+/csible2mqtt
+
+# Debug binary
+/csibledump

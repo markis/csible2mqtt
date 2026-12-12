@@ -1,0 +1,80 @@
+name: "CSI BLE to MQTT"
+version: "1.0.0"
+slug: csible2mqtt
+description: "Read Chandler Systems water treatment devices via Bluetooth Low Energy and publish to MQTT with Home Assistant auto-discovery"
+url: "https://github.com/markis/csible2mqtt"
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+host_dbus: true
+services:
+  - mqtt:need
+options:
+  general:
+    sleep_for: 0
+    verbosity: info
+    health_check_enabled: true
+  ble:
+    adapter: ""
+    scan_timeout_seconds: 30
+    connect_timeout_seconds: 30
+    device_retry_seconds: 5
+    packet_size: 128
+  mqtt:
+    host: ""
+    port: 1883
+    user: ""
+    password: ""
+    base_topic: csi
+    tls:
+      enabled: false
+      insecure: false
+      ca: ""
+      cert: ""
+      keyfile: ""
+    homeassistant:
+      enabled: true
+      discovery_prefix: homeassistant
+      status_topic: homeassistant/status
+  devices: []
+schema:
+  general:
+    sleep_for: int
+    verbosity: list(debug|info|warning|error|none)
+    health_check_enabled: bool
+  ble:
+    adapter: str?
+    scan_timeout_seconds: int
+    connect_timeout_seconds: int
+    device_retry_seconds: int
+    packet_size: int
+  mqtt:
+    host: str?
+    port: port
+    user: str?
+    password: password?
+    base_topic: str
+    tls:
+      enabled: bool
+      insecure: bool
+      ca: str?
+      cert: str?
+      keyfile: str?
+    homeassistant:
+      enabled: bool
+      discovery_prefix: str
+      status_topic: str
+  devices:
+    - address: str?
+      name: str
+      auth_token: str?
+      password: str?
+      poll_seconds: int?
+      icon: str?
+      expire_after: int?
+      force_update: bool?
+map:
+  - ssl
+image: ghcr.io/markis/csible2mqtt

@@ -1,0 +1,13 @@
+configuration:
+  general:
+    name: General Settings
+    description: General application settings
+  ble:
+    name: Bluetooth Settings
+    description: Bluetooth adapter and connection settings
+  mqtt:
+    name: MQTT Settings
+    description: MQTT broker connection settings
+  devices:
+    name: Devices
+    description: List of Chandler Systems devices to monitor
