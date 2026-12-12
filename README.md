@@ -228,7 +228,9 @@ make
 
 Special thanks to these projects that made this possible:
 
-- [csi-ble-ha-bridge](https://github.com/markis/csi-ble-ha-bridge) - Reference ESP32 implementation of the Chandler Systems BLE protocol
+- [csi-ble-ha-bridge](https://github.com/ChandlerSystems/csi-ble-ha-bridge) - Chandler Systems' reference ESP32 implementation of the Signature BLE protocol
+- [Signature-API-Guide](https://github.com/ChandlerSystems/Signature-API-Guide) - Chandler Systems' official Signature Bluetooth API documentation
+- [pycsmeter](https://github.com/ptorsten/pycsmeter) - Reference Python client for Legacy View valves; the Legacy View protocol implementation is ported from it
 - [rtlsdr2mqtt](https://github.com/markis/rtlsdr2mqtt) - Project structure, MQTT, and Home Assistant discovery scaffolding
 - [tinygo.org/x/bluetooth](https://github.com/tinygo-org/bluetooth) - Cross-platform BLE stack
 
