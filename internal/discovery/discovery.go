@@ -43,6 +43,8 @@ type entity struct {
 	StateClass  string
 	Unit        string
 	Icon        string
+	// DisplayPrecision suggests the number of rendered decimals.
+	DisplayPrecision int
 }
 
 // signatureEntities lists the entities published for Signature valves.
@@ -57,13 +59,13 @@ var signatureEntities = []entity{
 	{ObjectID: "firmware_version", Name: "Firmware Version", Platform: platformSensor, Icon: "mdi:chip"},
 	{
 		ObjectID: "present_flow", Name: "Present Flow", Platform: platformSensor,
-		StateClass: stateClassMeasurement, Unit: unitGallonPerMinute, Icon: "mdi:pump",
+		StateClass: stateClassMeasurement, Unit: unitGallonPerMinute, Icon: "mdi:pump", DisplayPrecision: 2,
 	},
 	{ObjectID: "salt_remaining", Name: "Salt Remaining", Platform: platformSensor, Unit: unitPound, Icon: "mdi:shaker"},
 	{ObjectID: "aeration_days", Name: "Aeration Days", Platform: platformSensor, Unit: unitDay, Icon: "mdi:air-filter"},
 	{
 		ObjectID: "battery_voltage", Name: "Battery Voltage", Platform: platformSensor, DeviceClass: "voltage",
-		StateClass: stateClassMeasurement, Unit: unitVolt, Icon: iconBattery,
+		StateClass: stateClassMeasurement, Unit: unitVolt, Icon: iconBattery, DisplayPrecision: 2,
 	},
 	{
 		ObjectID: "battery_percent", Name: "Battery", Platform: platformSensor, DeviceClass: "battery",
@@ -71,7 +73,7 @@ var signatureEntities = []entity{
 	},
 	{
 		ObjectID: "total_gallons", Name: "Total Gallons", Platform: platformSensor, DeviceClass: deviceClassWater,
-		StateClass: "total_increasing", Unit: unitGallon, Icon: "mdi:counter",
+		StateClass: "total_increasing", Unit: unitGallon, Icon: "mdi:counter", DisplayPrecision: 0,
 	},
 	{
 		ObjectID: "total_gallons_remaining", Name: "Total Gallons Remaining", Platform: platformSensor,
@@ -79,19 +81,22 @@ var signatureEntities = []entity{
 	},
 	{
 		ObjectID: "water_used_today", Name: "Water Used Today", Platform: platformSensor, DeviceClass: deviceClassWater,
-		StateClass: "total_increasing", Unit: unitGallon, Icon: iconWater,
+		StateClass: "total_increasing", Unit: unitGallon, Icon: iconWater, DisplayPrecision: 0,
 	},
-	{ObjectID: "avg_water_used", Name: "Average Water Used", Platform: platformSensor, Unit: unitGallon, Icon: "mdi:chart-line"},
+	{
+		ObjectID: "avg_water_used", Name: "Average Water Used", Platform: platformSensor,
+		Unit: unitGallon, Icon: "mdi:chart-line", DisplayPrecision: 0,
+	},
 	{
 		ObjectID: "peak_flow_today", Name: "Peak Flow Today", Platform: platformSensor,
-		StateClass: stateClassMeasurement, Unit: unitGallonPerMinute, Icon: "mdi:pulse",
+		StateClass: stateClassMeasurement, Unit: unitGallonPerMinute, Icon: "mdi:pulse", DisplayPrecision: 2,
 	},
 	{ObjectID: "water_hardness", Name: "Water Hardness", Platform: platformSensor, Unit: unitGrainsPerGallon, Icon: "mdi:water-opacity"},
 	{ObjectID: "days_until_regen", Name: "Days Until Regen", Platform: platformSensor, Unit: unitDay, Icon: "mdi:calendar-clock"},
 	{ObjectID: "days_since_last_regen", Name: "Days Since Last Regen", Platform: platformSensor, Unit: unitDay, Icon: "mdi:calendar"},
 	{
 		ObjectID: "gallons_since_last_regen", Name: "Gallons Since Last Regen", Platform: platformSensor,
-		Unit: unitGallon, Icon: iconWater,
+		Unit: unitGallon, Icon: iconWater, DisplayPrecision: 0,
 	},
 	{ObjectID: "regen_counter", Name: "Regen Counter", Platform: platformSensor, Icon: "mdi:numeric"},
 	{ObjectID: "valve_error", Name: "Valve Error", Platform: platformSensor, Icon: "mdi:alert-circle"},
@@ -104,23 +109,23 @@ var legacyViewEntities = []entity{
 	{ObjectID: "firmware_version", Name: "Firmware Version", Platform: platformSensor, Icon: "mdi:chip"},
 	{
 		ObjectID: "battery_voltage", Name: "Battery Voltage", Platform: platformSensor, DeviceClass: "voltage",
-		StateClass: stateClassMeasurement, Unit: unitVolt, Icon: iconBattery,
+		StateClass: stateClassMeasurement, Unit: unitVolt, Icon: iconBattery, DisplayPrecision: 2,
 	},
 	{
 		ObjectID: "current_flow", Name: "Current Flow", Platform: platformSensor,
-		StateClass: stateClassMeasurement, Unit: unitGallonPerMinute, Icon: "mdi:pump",
+		StateClass: stateClassMeasurement, Unit: unitGallonPerMinute, Icon: "mdi:pump", DisplayPrecision: 2,
 	},
 	{
 		ObjectID: "soft_water_remaining", Name: "Soft Water Remaining", Platform: platformSensor,
-		DeviceClass: deviceClassWater, Unit: unitGallon, Icon: iconWater,
+		DeviceClass: deviceClassWater, Unit: unitGallon, Icon: iconWater, DisplayPrecision: 0,
 	},
 	{
 		ObjectID: "treated_usage_today", Name: "Treated Usage Today", Platform: platformSensor,
-		DeviceClass: deviceClassWater, Unit: unitGallon, Icon: iconWater,
+		DeviceClass: deviceClassWater, Unit: unitGallon, Icon: iconWater, DisplayPrecision: 0,
 	},
 	{
 		ObjectID: "peak_flow_today", Name: "Peak Flow Today", Platform: platformSensor,
-		StateClass: stateClassMeasurement, Unit: unitGallonPerMinute, Icon: "mdi:pulse",
+		StateClass: stateClassMeasurement, Unit: unitGallonPerMinute, Icon: "mdi:pulse", DisplayPrecision: 2,
 	},
 	{ObjectID: "water_hardness", Name: "Water Hardness", Platform: platformSensor, Unit: unitGrainsPerGallon, Icon: "mdi:water-opacity"},
 	{ObjectID: "regen_time", Name: "Regen Time", Platform: platformSensor, Icon: "mdi:clock-start"},
@@ -128,7 +133,7 @@ var legacyViewEntities = []entity{
 	{ObjectID: "days_to_regen", Name: "Days To Regen", Platform: platformSensor, Unit: unitDay, Icon: "mdi:calendar-clock"},
 	{
 		ObjectID: "water_used_yesterday", Name: "Water Used Yesterday", Platform: platformSensor,
-		DeviceClass: deviceClassWater, Unit: unitGallon, Icon: iconWater,
+		DeviceClass: deviceClassWater, Unit: unitGallon, Icon: iconWater, DisplayPrecision: 0,
 	},
 }
 
@@ -171,14 +176,15 @@ func GenerateDiscoveryPayload(baseTopic string, device *config.DeviceConfig, pro
 
 	for _, e := range entities {
 		component := mqtt.Component{
-			Platform:          e.Platform,
-			Name:              e.Name,
-			ValueTemplate:     fmt.Sprintf("{{ value_json.%s }}", e.ObjectID),
-			UniqueID:          deviceID + "_" + e.ObjectID,
-			DeviceClass:       e.DeviceClass,
-			StateClass:        e.StateClass,
-			UnitOfMeasurement: e.Unit,
-			Icon:              e.Icon,
+			Platform:                  e.Platform,
+			Name:                      e.Name,
+			ValueTemplate:             fmt.Sprintf("{{ value_json.%s }}", e.ObjectID),
+			UniqueID:                  deviceID + "_" + e.ObjectID,
+			DeviceClass:               e.DeviceClass,
+			StateClass:                e.StateClass,
+			UnitOfMeasurement:         e.Unit,
+			Icon:                      e.Icon,
+			SuggestedDisplayPrecision: e.DisplayPrecision,
 		}
 		// The device icon customizes the headline water-capacity sensor of
 		// each protocol.

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -33,6 +34,11 @@ type Controller struct {
 
 	cancel context.CancelFunc
 
+	// Protocol tracking: discovery is only published once the device's
+	// generation is known, and later republishes reuse it.
+	protocolMu     sync.RWMutex
+	knownProtocols map[string]string
+
 	// Cached values
 	healthCheckFile string // Cached HEALTHCHECK_FILE env var
 
@@ -53,6 +59,7 @@ func New(cfg *config.Config, logger *slog.Logger) (*Controller, error) {
 
 	controller := &Controller{
 		config:          cfg,
+		knownProtocols:  make(map[string]string),
 		healthCheckFile: os.Getenv("HEALTHCHECK_FILE"), // Cache at startup
 		logger:          logger,
 	}
@@ -351,9 +358,10 @@ func (c *Controller) processMessage(msg *decoder.Message) error {
 		return fmt.Errorf("failed to publish attributes: %w", err)
 	}
 
-	// Publish discovery for the resolved address. This is idempotent
-	// (retained, overwritten) and covers devices configured without an
-	// explicit address.
+	// Publish discovery for the resolved address with the device's actual
+	// protocol. This is idempotent (retained, overwritten) and covers
+	// devices configured without an explicit address.
+	c.rememberDeviceProtocol(msg.DeviceID, msg.Protocol)
 	c.publishDeviceDiscovery(msg.DeviceID, msg.Protocol, msg.Config)
 
 	return nil
@@ -395,7 +403,11 @@ func (c *Controller) enterSleepMode(ctx context.Context) error {
 }
 
 // publishDiscovery publishes Home Assistant discovery messages for all
-// configured devices with known addresses.
+// configured devices whose protocol is known. Publishing before the
+// protocol is known would announce the wrong entity set: Home Assistant
+// keeps every discovered entity in its registry, so a speculative payload
+// leaves permanently unknown entities behind. The first state update
+// publishes discovery for the device with the correct set.
 func (c *Controller) publishDiscovery() {
 	c.logger.Info("Publishing Home Assistant discovery messages")
 
@@ -406,11 +418,32 @@ func (c *Controller) publishDiscovery() {
 			// published on the first state update.
 			continue
 		}
-		// The protocol is not known before the first connection; the
-		// signature entity set is published and replaced once the device
-		// reports its protocol.
-		c.publishDeviceDiscovery(device.Address, decoder.ProtocolSignature, device)
+		protocol, ok := c.deviceProtocol(device.Address)
+		if !ok {
+			// Protocol unknown until the first poll; publishing now would
+			// create entities for the wrong device generation.
+			continue
+		}
+		c.publishDeviceDiscovery(device.Address, protocol, device)
 	}
+}
+
+// deviceProtocol returns the protocol reported by the device at the given
+// address, if it has reported yet.
+func (c *Controller) deviceProtocol(address string) (string, bool) {
+	c.protocolMu.RLock()
+	defer c.protocolMu.RUnlock()
+	protocol, ok := c.knownProtocols[address]
+	return protocol, ok
+}
+
+// rememberDeviceProtocol records the protocol a device reported so later
+// discovery republishes (reconnects, Home Assistant restarts) use the
+// correct entity set.
+func (c *Controller) rememberDeviceProtocol(address, protocol string) {
+	c.protocolMu.Lock()
+	defer c.protocolMu.Unlock()
+	c.knownProtocols[address] = protocol
 }
 
 // publishDeviceDiscovery publishes the discovery payload for one device.

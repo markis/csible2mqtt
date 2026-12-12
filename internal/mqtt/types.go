@@ -68,6 +68,9 @@ type Component struct {
 	Icon                string `json:"icon,omitempty"`
 	ExpireAfter         int    `json:"expire_after,omitempty"`
 	ForceUpdate         bool   `json:"force_update,omitempty"`
+	// SuggestedDisplayPrecision suggests the number of decimals Home
+	// Assistant renders for numeric states.
+	SuggestedDisplayPrecision int `json:"suggested_display_precision,omitempty"`
 }
 
 // MessageHandler represents a callback function for handling incoming MQTT messages.

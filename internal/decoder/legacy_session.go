@@ -19,6 +19,10 @@ var (
 // legacyPollSecondsDefault is the default Legacy View poll interval.
 const legacyPollSecondsDefault = 60
 
+// entityFirmwareVersion is the firmware version entity key, shared by
+// both protocol snapshots.
+const entityFirmwareVersion = "firmware_version"
+
 // runLegacySession runs one Legacy View poll cycle over a dedicated BLE
 // connection: hello handshake, password login, a single get-data round
 // trip, then the poll interval elapses before the supervisor reconnects
@@ -84,7 +88,8 @@ func runLegacySession(
 		return fmt.Errorf("poll failed: %w", pollErr)
 	}
 
-	emit(legacySnapshot(&dashboard, &advanced, history), legacyAttributes(hello, &dashboard, history))
+	firmware := fmt.Sprintf("%d.%02d", hello.majorVersion, hello.minorVersion)
+	emit(legacySnapshot(&dashboard, &advanced, history, firmware), legacyAttributes(hello, &dashboard, history))
 	logger.Info("Legacy poll complete")
 
 	// Hold the connection for the poll interval so the next cycle starts on
@@ -193,8 +198,9 @@ func parseLegacyPin(password string) int {
 	return pin
 }
 
-// legacySnapshot builds the entity snapshot from one poll.
-func legacySnapshot(dashboard *legacyDashboard, advanced *legacyAdvanced, history []byte) map[string]any {
+// legacySnapshot builds the entity snapshot from one poll. The firmware
+// version comes from the hello response, not the poll packets.
+func legacySnapshot(dashboard *legacyDashboard, advanced *legacyAdvanced, history []byte, firmware string) map[string]any {
 	usedYesterday := 0.0
 	if len(history) > 0 {
 		usedYesterday = float64(history[0]) * 10.0
@@ -202,6 +208,7 @@ func legacySnapshot(dashboard *legacyDashboard, advanced *legacyAdvanced, histor
 
 	return map[string]any{
 		"time":                 formatLegacyClock(dashboard.hour, dashboard.minute),
+		entityFirmwareVersion:  firmware,
 		"battery_voltage":      roundTo(dashboard.batteryVoltage, 2),
 		"current_flow":         roundTo(dashboard.currentFlow, 2),
 		"soft_water_remaining": dashboard.softWaterRemaining,
@@ -218,11 +225,11 @@ func legacySnapshot(dashboard *legacyDashboard, advanced *legacyAdvanced, histor
 // legacyAttributes builds the attributes map from one poll.
 func legacyAttributes(hello legacyHelloResponse, dashboard *legacyDashboard, history []byte) map[string]any {
 	attrs := map[string]any{
-		"serial_number":    hello.serial,
-		"firmware_version": fmt.Sprintf("%d.%02d", hello.majorVersion, hello.minorVersion),
-		"battery_adc":      dashboard.batteryADC,
-		"hour_pm":          dashboard.hourPM,
-		"history_days":     len(history),
+		"serial_number":       hello.serial,
+		entityFirmwareVersion: fmt.Sprintf("%d.%02d", hello.majorVersion, hello.minorVersion),
+		"battery_adc":         dashboard.batteryADC,
+		"hour_pm":             dashboard.hourPM,
+		"history_days":        len(history),
 	}
 
 	// Daily usage history, newest first (index 0 is yesterday).

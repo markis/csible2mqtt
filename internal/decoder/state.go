@@ -376,7 +376,7 @@ func (s *valveState) entitySnapshot() map[string]any {
 		"regen_step": regenStepString(s.deviceType, s.firmwareVersion,
 			s.regenCurrentPosition, s.regenSoakTimer, s.isTwinValve, s.prefillSoakMode),
 		"device_type":              valveTypeToString(s.deviceType),
-		"firmware_version":         firmwareVersionToString(s.firmwareVersion),
+		entityFirmwareVersion:      firmwareVersionToString(s.firmwareVersion),
 		"present_flow":             roundTo(s.presentFlow, 2),
 		"salt_remaining":           s.brineTankRemainingSalt,
 		"aeration_days":            s.aerationDays,

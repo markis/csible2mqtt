@@ -232,12 +232,15 @@ func TestLegacySnapshotAndAttributes(t *testing.T) {
 	history := make([]byte, legacyHistoryDays)
 	history[0] = 12 // 120 gallons yesterday
 
-	snapshot := legacySnapshot(&dashboard, &advanced, history)
+	snapshot := legacySnapshot(&dashboard, &advanced, history, "4.40")
 	if got := snapshot["time"]; got != "2:07 PM" {
 		t.Errorf("time = %v, want 2:07 PM", got)
 	}
 	if got := snapshot["soft_water_remaining"]; got != 3000 {
 		t.Errorf("soft_water_remaining = %v, want 3000", got)
+	}
+	if got := snapshot["firmware_version"]; got != "4.40" {
+		t.Errorf("firmware_version = %v, want 4.40", got)
 	}
 	if got := snapshot["regen_time"]; got != "2:00 AM" {
 		t.Errorf("regen_time = %v, want 2:00 AM", got)
