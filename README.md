@@ -21,14 +21,18 @@ Both are identified over Bluetooth manufacturer ID `0x073A`.
 docker run -d \
   --name csible2mqtt \
   --network host \
-  -v /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket \
+  -v /var/run/dbus:/var/run/dbus \
   -v /path/to/config.yaml:/etc/csible2mqtt.yaml \
   ghcr.io/markis/csible2mqtt:latest
 ```
 
 > The container talks to the host's BlueZ daemon over D-Bus, so `--network host`
-> and the system bus socket are required. The Bluetooth adapter must be powered
-> and not blocked (`bluetoothctl power on`, `rfkill unblock bluetooth`).
+> and the system bus directory are required. Mount `/var/run/dbus` (the
+> directory, not the socket file — file bind-mounts fail when the image lacks
+> the destination parent). The Bluetooth adapter must be powered and not
+> blocked (`bluetoothctl power on`, `rfkill unblock bluetooth`).
+> On Raspberry Pi OS / DietPi, make sure Bluetooth is not disabled
+> (`dtoverlay=disable-bt` absent from /boot/config.txt, BlueZ installed).
 
 ### Docker Compose
 
@@ -38,7 +42,7 @@ services:
     image: ghcr.io/markis/csible2mqtt:latest
     network_mode: host
     volumes:
-      - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket
+      - /var/run/dbus:/var/run/dbus
       - ./config.yaml:/etc/csible2mqtt.yaml
     restart: unless-stopped
 ```

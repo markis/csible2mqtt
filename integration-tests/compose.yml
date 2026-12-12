@@ -23,5 +23,5 @@ services:
     # Real Bluetooth access requires the host's D-Bus socket and BlueZ:
     #   network_mode: host
     #   volumes:
-    #     - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket
+    #     - /var/run/dbus:/var/run/dbus
     # Without it, the app starts, fails to find the adapter, and retries.
