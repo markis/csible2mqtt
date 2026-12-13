@@ -4,12 +4,13 @@ go 1.25.5
 
 require (
 	github.com/creasty/defaults v1.11.0
-	github.com/eclipse/paho.mqtt.golang v1.5.2
+	github.com/markis/ha-mqtt v0.1.0
 	gopkg.in/yaml.v3 v3.0.1
 	tinygo.org/x/bluetooth v0.17.0
 )
 
 require (
+	github.com/eclipse/paho.mqtt.golang v1.5.2 // indirect
 	github.com/go-ole/go-ole v1.2.6 // indirect
 	github.com/godbus/dbus/v5 v5.1.0 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect

@@ -3,8 +3,9 @@ package discovery
 import (
 	"testing"
 
+	hads "github.com/markis/ha-mqtt/discovery"
+
 	"csible2mqtt/internal/config"
-	"csible2mqtt/internal/mqtt"
 	"csible2mqtt/pkg/version"
 )
 
@@ -23,12 +24,6 @@ func testDevice() *config.DeviceConfig {
 		Address: testDeviceAddr,
 		Name:    testDeviceName,
 		Icon:    "mdi:shaker",
-	}
-}
-
-func TestSanitizeDeviceID(t *testing.T) {
-	if got := SanitizeDeviceID(testDeviceAddr); got != testDeviceID {
-		t.Errorf("SanitizeDeviceID() = %q, want %q", got, testDeviceID)
 	}
 }
 
@@ -66,7 +61,7 @@ func TestGenerateDiscoveryPayload(t *testing.T) {
 	if !ok {
 		t.Fatalf("Expected salt_remaining component in discovery payload")
 	}
-	if salt.Platform != "sensor" {
+	if salt.Platform != hads.PlatformSensor {
 		t.Errorf("Expected platform 'sensor', got '%s'", salt.Platform)
 	}
 	if salt.UniqueID != testDeviceID+"_salt_remaining" {
@@ -80,7 +75,7 @@ func TestGenerateDiscoveryPayload(t *testing.T) {
 	}
 
 	regen := payload.Components[testDeviceID+"_regen_active"]
-	if regen.Platform != "binary_sensor" {
+	if regen.Platform != hads.PlatformBinarySensor {
 		t.Errorf("Expected platform 'binary_sensor', got '%s'", regen.Platform)
 	}
 
@@ -88,7 +83,7 @@ func TestGenerateDiscoveryPayload(t *testing.T) {
 	if !ok {
 		t.Fatalf("Expected lastseen component in discovery payload")
 	}
-	if lastSeen.DeviceClass != "timestamp" {
+	if lastSeen.DeviceClass != hads.DeviceClassTimestamp {
 		t.Errorf("Expected timestamp device class, got '%s'", lastSeen.DeviceClass)
 	}
 	if lastSeen.ValueTemplate != "{{ value_json.lastseen }}" {
@@ -103,7 +98,7 @@ func TestGenerateDiscoveryPayload(t *testing.T) {
 }
 
 // verifyPayloadDeviceInfo asserts the top-level discovery payload fields.
-func verifyPayloadDeviceInfo(t *testing.T, payload *mqtt.HADiscoveryPayload) {
+func verifyPayloadDeviceInfo(t *testing.T, payload *hads.Payload) {
 	t.Helper()
 
 	if payload.Device.Name != testDeviceName {
@@ -151,24 +146,6 @@ func TestGenerateDiscoveryPayloadExpireAfter(t *testing.T) {
 	}
 }
 
-func TestTopicGeneration(t *testing.T) {
-	tests := []struct {
-		name     string
-		topic    string
-		expected string
-	}{
-		{"discovery", GenerateDiscoveryTopic("homeassistant", testDeviceAddr), "homeassistant/device/aa_bb_cc_dd_ee_ff/config"},
-		{"state", GenerateStateTopic(testBaseTopic, testDeviceAddr), testStateTopic},
-		{"attributes", GenerateAttributesTopic(testBaseTopic, testDeviceAddr), testAttrTopic},
-		{"status", GenerateStatusTopic(testBaseTopic), testStatusTopic},
-	}
-	for _, test := range tests {
-		if test.topic != test.expected {
-			t.Errorf("%s topic = %q, want %q", test.name, test.topic, test.expected)
-		}
-	}
-}
-
 func TestDiscoveryPayloadComponentCount(t *testing.T) {
 	signaturePayload := GenerateDiscoveryPayload(testBaseTopic, testDevice(), "signature")
 	expected := len(signatureEntities) + 1 // + lastseen
@@ -183,11 +160,21 @@ func TestDiscoveryPayloadComponentCount(t *testing.T) {
 	}
 }
 
-func TestDiscoveryPayloadCompatibleWithMQTTTypes(t *testing.T) {
-	// Ensure the generated payload round-trips through the mqtt package types.
+func TestDiscoveryPayloadUsesDeviceIcon(t *testing.T) {
 	payload := GenerateDiscoveryPayload(testBaseTopic, testDevice(), "signature")
-	typed := payload
-	if len(typed.Components) == 0 {
-		t.Error("Expected non-empty components")
+
+	if got := payload.Components[testDeviceID+"_salt_remaining"].Icon; got != "mdi:shaker" {
+		t.Errorf("Expected device icon on salt_remaining, got '%s'", got)
+	}
+}
+
+func TestDiscoveryPayloadUsesProtocolSpecificAttributesTopic(t *testing.T) {
+	legacy := GenerateDiscoveryPayload(testBaseTopic, testDevice(), "legacyview")
+
+	if got := legacy.Components[testDeviceID+"_regen_days"].JSONAttributesTopic; got != testAttrTopic {
+		t.Errorf("Expected attributes topic on regen_days, got '%s'", got)
+	}
+	if _, ok := legacy.Components[testDeviceID+"_regen_step"]; ok {
+		t.Error("Legacy view payload must not carry the signature regen_step entity")
 	}
 }

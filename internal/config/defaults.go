@@ -1,11 +1,14 @@
 package config
 
-import "github.com/creasty/defaults"
+import (
+	"github.com/creasty/defaults"
+	haconfig "github.com/markis/ha-mqtt/config"
+)
 
 // DefaultDeviceRetrySeconds is the default cap for device reconnect backoff.
 // Values below 1 second are rejected at load time; hand-constructed configs
 // fall back to this default.
-const DefaultDeviceRetrySeconds = 5
+const DefaultDeviceRetrySeconds = haconfig.DefaultDeviceRetrySeconds
 
 // DefaultScanTimeoutSeconds is the default timeout for each scan attempt.
 const DefaultScanTimeoutSeconds = 30
@@ -36,19 +39,15 @@ func DefaultConfig() *Config {
 		config.BLE.ConnectTimeoutSeconds = DefaultConnectTimeoutSeconds
 		config.BLE.DeviceRetrySeconds = DefaultDeviceRetrySeconds
 		config.BLE.PacketSize = DefaultPacketSize
-		config.MQTT.Port = 1883
-		config.MQTT.BaseTopic = "csi"
+		config.MQTT.Port = haconfig.DefaultMQTTPort
 		config.MQTT.HomeAssistant.Enabled = true
-		config.MQTT.HomeAssistant.DiscoveryPrefix = "homeassistant"
-		config.MQTT.HomeAssistant.StatusTopic = "homeassistant/status"
+		config.MQTT.HomeAssistant.DiscoveryPrefix = haconfig.DefaultDiscoveryPrefix
+		config.MQTT.HomeAssistant.StatusTopic = haconfig.DefaultHomeAssistantStatusTopic
 	}
 
-	return config
-}
+	config.MQTT.BaseTopic = "csi"
 
-// ValidVerbosityLevels returns the list of valid verbosity levels.
-func ValidVerbosityLevels() []string {
-	return []string{"none", "error", "warning", "info", "debug"}
+	return config
 }
 
 // NewDeviceConfig returns a new DeviceConfig with default values applied.

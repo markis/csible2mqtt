@@ -1,13 +1,17 @@
 package config
 
-import "time"
+import (
+	"time"
+
+	haconfig "github.com/markis/ha-mqtt/config"
+)
 
 // Config represents the complete application configuration.
 type Config struct {
-	General GeneralConfig  `json:"general" yaml:"general"`
-	BLE     BLEConfig      `json:"ble"     yaml:"ble"`
-	MQTT    MQTTConfig     `json:"mqtt"    yaml:"mqtt"`
-	Devices []DeviceConfig `json:"devices" yaml:"devices"`
+	General GeneralConfig       `json:"general" yaml:"general"`
+	BLE     BLEConfig           `json:"ble"     yaml:"ble"`
+	MQTT    haconfig.MQTTConfig `json:"mqtt"    yaml:"mqtt"`
+	Devices []DeviceConfig      `json:"devices" yaml:"devices"`
 }
 
 // GeneralConfig holds general application settings.
@@ -37,10 +41,7 @@ type BLEConfig struct {
 // LoadConfig rejects values below 1 second; hand-constructed configs fall
 // back to DefaultDeviceRetrySeconds here.
 func (b BLEConfig) DeviceRetryInterval() time.Duration {
-	if b.DeviceRetrySeconds < 1 {
-		return time.Duration(DefaultDeviceRetrySeconds) * time.Second
-	}
-	return time.Duration(b.DeviceRetrySeconds) * time.Second
+	return haconfig.DeviceRetryInterval(b.DeviceRetrySeconds)
 }
 
 // ScanTimeout returns the scan attempt timeout as a duration.
@@ -65,33 +66,6 @@ func (b BLEConfig) PacketChunkSize() int {
 		return DefaultPacketSize
 	}
 	return b.PacketSize
-}
-
-// TLSConfig holds TLS/SSL configuration for MQTT connections.
-type TLSConfig struct {
-	Enabled  bool   `json:"enabled"  yaml:"enabled"  default:"false"`
-	Insecure bool   `json:"insecure" yaml:"insecure" default:"false"`
-	CA       string `json:"ca"       yaml:"ca"       default:""`
-	Cert     string `json:"cert"     yaml:"cert"     default:""`
-	Keyfile  string `json:"keyfile"  yaml:"keyfile"  default:""`
-}
-
-// HomeAssistantConfig holds Home Assistant integration settings.
-type HomeAssistantConfig struct {
-	Enabled         bool   `json:"enabled"          yaml:"enabled"          default:"true"`
-	DiscoveryPrefix string `json:"discovery_prefix" yaml:"discovery_prefix" default:"homeassistant"`
-	StatusTopic     string `json:"status_topic"     yaml:"status_topic"     default:"homeassistant/status"`
-}
-
-// MQTTConfig holds MQTT broker configuration.
-type MQTTConfig struct {
-	Host          string              `json:"host"          yaml:"host"          default:""`
-	Port          int                 `json:"port"          yaml:"port"          default:"1883"`
-	User          string              `json:"user"          yaml:"user"          default:""`
-	Password      string              `json:"password"      yaml:"password"      default:""`
-	TLS           TLSConfig           `json:"tls"           yaml:"tls"`
-	BaseTopic     string              `json:"base_topic"    yaml:"base_topic"    default:"csi"`
-	HomeAssistant HomeAssistantConfig `json:"homeassistant" yaml:"homeassistant"`
 }
 
 // DeviceConfig represents a single Chandler Systems BLE device configuration.
