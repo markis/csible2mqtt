@@ -35,5 +35,7 @@ jobs:
         uses: jdx/mise-action@v5
 
       - name: go test
-        run: mise exec -- go test ./...
+        # -race guards the decoder's channel lifecycle (Channels racing with
+        # the Stop swap, restarts reusing a closed done channel).
+        run: mise exec -- go test -race ./...
 

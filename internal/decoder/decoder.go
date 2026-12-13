@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"csible2mqtt/internal/ble"
@@ -52,9 +53,10 @@ type Decoder struct {
 	logger *slog.Logger
 	source ble.DeviceSource
 
-	msgChan  chan *Message
-	errChan  chan error
-	doneChan chan struct{}
+	// chans holds the channels of the current run. Stop closes the finished
+	// run's done channel and swaps in a fresh set, so readers can snapshot it
+	// without taking mu and never observe a partially updated trio.
+	chans atomic.Pointer[channelSet]
 
 	onDeviceAcquired func()
 
@@ -69,23 +71,41 @@ type Decoder struct {
 	reported    map[string]bool   // config key -> reported initial state
 }
 
+// channelSet is the channel group belonging to one decoder run. Stop replaces
+// the whole set, so a reader that snapshotted the previous run keeps a valid,
+// fully initialized trio instead of a mix of old and new channels.
+type channelSet struct {
+	msg  chan *Message
+	err  chan error
+	done chan struct{}
+}
+
+// newChannelSet returns the channels for a fresh decoder run.
+func newChannelSet() *channelSet {
+	return &channelSet{
+		msg:  make(chan *Message, msgChanSize),
+		err:  make(chan error, 1),
+		done: make(chan struct{}),
+	}
+}
+
 // NewDecoder creates a decoder for the given configuration. The device
 // source (BLE hardware access) is injected, enabling tests with fakes.
 func NewDecoder(cfg *config.Config, source ble.DeviceSource, logger *slog.Logger) *Decoder {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Decoder{
+	decoder := &Decoder{
 		config:      cfg,
 		logger:      logger,
 		source:      source,
-		msgChan:     make(chan *Message, msgChanSize),
-		errChan:     make(chan error, 1),
-		doneChan:    make(chan struct{}),
 		subscribers: make(map[chan ble.Advertisement]struct{}),
 		claims:      make(map[string]string),
 		reported:    make(map[string]bool),
 	}
+	decoder.chans.Store(newChannelSet())
+
+	return decoder
 }
 
 // SetOnDeviceAcquired registers a callback invoked after every successful
@@ -96,8 +116,14 @@ func (d *Decoder) SetOnDeviceAcquired(fn func()) {
 
 // Channels returns the decoder output channels: decoded messages, fatal
 // errors, and the closed-on-stop signal.
+//
+// It is safe to call from any goroutine: the channels of the current run are
+// snapshotted atomically, and Stop replaces the set rather than mutating it.
+// The returned channels belong to the run that was current at call time and
+// stay valid after a restart; call Channels again to follow the next run.
 func (d *Decoder) Channels() (<-chan *Message, <-chan error, <-chan struct{}) {
-	return d.msgChan, d.errChan, d.doneChan
+	chans := d.chans.Load()
+	return chans.msg, chans.err, chans.done
 }
 
 // IsRunning reports whether the decoder is currently running.
@@ -160,6 +186,10 @@ func (d *Decoder) Start(ctx context.Context) error {
 }
 
 // Stop cancels all sessions and waits for them to wind down.
+//
+// The channels of the finished run stay valid; Channels returns a fresh set for
+// the next run, swapped in atomically so concurrent readers never observe a
+// half-updated trio and a restart never reuses a closed done channel.
 func (d *Decoder) Stop() error {
 	d.mu.Lock()
 	if !d.running {
@@ -175,7 +205,8 @@ func (d *Decoder) Stop() error {
 	d.running = false
 	d.mu.Unlock()
 
-	close(d.doneChan)
+	close(d.chans.Load().done)
+	d.chans.Store(newChannelSet())
 	d.logger.Info("Decoder stopped")
 	return nil
 }
@@ -482,8 +513,9 @@ func (d *Decoder) emitMessage(deviceCfg *config.DeviceConfig, address, protocol 
 	d.reported[deviceKey(deviceCfg)] = true
 	d.mu.Unlock()
 
+	chans := d.chans.Load()
 	select {
-	case d.msgChan <- msg:
+	case chans.msg <- msg:
 	default:
 		d.logger.Warn("Message channel full; dropping state update", "device", deviceCfg.Name, "address", address)
 	}
@@ -491,8 +523,9 @@ func (d *Decoder) emitMessage(deviceCfg *config.DeviceConfig, address, protocol 
 
 // fatal reports a terminal decoder error to the controller.
 func (d *Decoder) fatal(err error) {
+	chans := d.chans.Load()
 	select {
-	case d.errChan <- err:
+	case chans.err <- err:
 	default:
 	}
 }
