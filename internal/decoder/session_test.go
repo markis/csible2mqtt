@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,9 +20,35 @@ const (
 
 // sessionHarness wires a fake device to a session and collects emissions.
 type sessionHarness struct {
-	device  *fakeDevice
+	device *fakeDevice
+	done   chan error
+
+	mu      sync.Mutex
 	emitted []map[string]any
-	done    chan error
+}
+
+// record collects one emission from the session goroutine.
+func (h *sessionHarness) record(snapshot map[string]any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.emitted = append(h.emitted, snapshot)
+}
+
+// emissionCount returns the number of collected emissions.
+func (h *sessionHarness) emissionCount() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.emitted)
+}
+
+// lastEmission returns the most recently collected snapshot, or nil.
+func (h *sessionHarness) lastEmission() map[string]any {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.emitted) == 0 {
+		return nil
+	}
+	return h.emitted[len(h.emitted)-1]
 }
 
 // startSession runs a session against a fake device in a background
@@ -42,7 +69,7 @@ func startSession(t *testing.T, forceUpdate bool) *sessionHarness {
 			forceUpdate,
 			slog.New(slog.DiscardHandler),
 			func(snapshot map[string]any, _ map[string]any) {
-				harness.emitted = append(harness.emitted, snapshot)
+				harness.record(snapshot)
 			},
 		)
 	}()
@@ -106,12 +133,12 @@ func TestSessionHandshakeAndStreaming(t *testing.T) {
 	// ... and completes the data dump.
 	device.notify(buildPacketChunk([]byte(`{"gdfs":1}`), true, true))
 
-	waitFor(t, func() bool { return len(harness.emitted) > 0 })
+	waitFor(t, func() bool { return harness.emissionCount() > 0 })
 
-	if len(harness.emitted) == 0 {
+	if harness.emissionCount() == 0 {
 		t.Fatal("Expected a state emission after the data dump")
 	}
-	snapshot := harness.emitted[len(harness.emitted)-1]
+	snapshot := harness.lastEmission()
 	verifySnapshotValues(t, snapshot)
 
 	// The session must have ACKed the data frames: 1 auth ACK + frame ACKs.
@@ -122,10 +149,10 @@ func TestSessionHandshakeAndStreaming(t *testing.T) {
 	}
 
 	// Identical repeated state must not re-emit (dedup).
-	emittedBefore := len(harness.emitted)
+	emittedBefore := harness.emissionCount()
 	device.notify(buildPacketChunk([]byte(`{"gdfs":1}`), true, true))
 	time.Sleep(100 * time.Millisecond)
-	if len(harness.emitted) != emittedBefore {
+	if harness.emissionCount() != emittedBefore {
 		t.Error("Unchanged state should not re-emit")
 	}
 }
