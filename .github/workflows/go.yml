@@ -23,6 +23,9 @@ jobs:
         with:
           go-version: stable
 
+      - name: Install tools from mise.toml
+        uses: jdx/mise-action@v5
+
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        run: golangci-lint run
 
