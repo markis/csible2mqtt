@@ -169,7 +169,7 @@ The application self-recovers from connection drops instead of waiting for the c
 - **Per-device reconnect.** Each device has its own supervisor: scan, connect, authenticate, stream. If a session dies (link silence for 10 s, handshake timeout of 30 s, write failure), the supervisor reconnects with exponential backoff (500 ms doubling, capped at `ble.device_retry_seconds`).
 - **Continuous scanning.** One shared scan runs for the lifetime of the app; devices that come back into range are picked up immediately. If the scan ends unexpectedly (bluetoothd restart), it restarts automatically.
 - **MQTT publishes are bounded.** Publishes, subscribes, and unsubscribes time out after 10 seconds. During a broker outage, readings still log and the health check heartbeat stays fresh; failed publishes are retried on the next reading.
-- **Health check file.** `HEALTHCHECK_FILE` is touched on each device update and once per successful device (re-)acquisition. The stock `scripts/healthcheck.sh` fails when the file is older than 5 minutes. This is the last-resort backstop: it only trips if self-recovery has already failed.
+- **Health check file.** `HEALTHCHECK_FILE` is touched on each device update and once per successful device (re-)acquisition. The container health check (`csible2mqtt -healthcheck`) fails when the file is older than 5 minutes. This is the last-resort backstop: it only trips if self-recovery has already failed.
 
 ## Protocol
 

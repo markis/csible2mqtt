@@ -39,20 +39,15 @@ RUN --mount=type=cache,target=/go/pkg/mod \
   --mount=type=cache,target=/root/.cache/go-build \
   . /tmp/buildenv && go build -a -ldflags "-X csible2mqtt/pkg/version.Version=${VERSION}" -o csible2mqtt ./cmd/csible2mqtt
 
-# Production stage
-FROM alpine:3.25
+# Production stage: distroless static (the binary is CGO-free) running as a
+# non-root user. Includes ca-certificates and tzdata; no shell or package
+# manager, so the container health check uses the binary's -healthcheck
+# mode instead of a shell script.
+FROM gcr.io/distroless/static-debian13:nonroot
 
-# Enable healthcheck by default
-ENV HEALTHCHECK_FILE=/var/run/healthcheck
-
-# Install runtime dependencies
-RUN --mount=type=cache,target=/var/cache/apk,sharing=locked \
-  apk add \
-  ca-certificates \
-  tzdata
-
-# Copy the health check script
-COPY --chmod=755 scripts/healthcheck.sh /usr/bin/healthcheck.sh
+# Enable healthcheck by default. /tmp is writable by the non-root user;
+# the heartbeat file is touched on every device update and acquisition.
+ENV HEALTHCHECK_FILE=/tmp/healthcheck
 
 # Copy binary from builder stage (the BLE stack talks to BlueZ over D-Bus;
 # mount the host system bus socket and adapter at run time)
@@ -63,6 +58,6 @@ STOPSIGNAL SIGTERM
 
 # Health check: verify csible2mqtt is receiving messages
 HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
-  CMD ["/usr/bin/healthcheck.sh"]
+  CMD ["/usr/bin/csible2mqtt", "-healthcheck"]
 
 ENTRYPOINT ["/usr/bin/csible2mqtt"]

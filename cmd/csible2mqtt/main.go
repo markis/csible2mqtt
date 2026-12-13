@@ -6,7 +6,9 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"csible2mqtt/internal/config"
 	"csible2mqtt/internal/controller"
@@ -16,11 +18,18 @@ import (
 func main() {
 	// Parse command line flags
 	var (
-		configPath  = flag.String("config", "", "Path to configuration file")
-		showVersion = flag.Bool("version", false, "Show version and exit")
-		showHelp    = flag.Bool("help", false, "Show help and exit")
+		configPath     = flag.String("config", "", "Path to configuration file")
+		showVersion    = flag.Bool("version", false, "Show version and exit")
+		showHelp       = flag.Bool("help", false, "Show help and exit")
+		runHealthcheck = flag.Bool("healthcheck", false, "Check the heartbeat file freshness and exit")
 	)
 	flag.Parse()
+
+	// Container health check: the shell-free runtime image invokes the
+	// binary directly. Verify the application is delivering updates.
+	if *runHealthcheck {
+		os.Exit(healthcheck(os.Getenv("HEALTHCHECK_FILE"), time.Now()))
+	}
 
 	// Show version
 	if *showVersion {
@@ -62,6 +71,35 @@ func main() {
 		logger.Error("Application error", "error", err)
 		os.Exit(1)
 	}
+}
+
+// healthcheckMaxAge bounds the heartbeat file age for the container health
+// check: no device update for five minutes means self-recovery failed.
+const healthcheckMaxAge = 5 * time.Minute
+
+// healthcheck reports the container health from the heartbeat file's
+// freshness. The application touches HEALTHCHECK_FILE on every device
+// update and device acquisition; an empty path disables the check.
+func healthcheck(path string, now time.Time) int {
+	if path == "" {
+		_, _ = os.Stdout.WriteString("healthcheck disabled (HEALTHCHECK_FILE not set)\n")
+		return 0
+	}
+
+	info, err := os.Stat(filepath.Clean(path)) //nolint:gosec // operator-provided env var, cleaned before use
+	if err != nil {
+		_, _ = os.Stdout.WriteString("healthcheck file not found\n")
+		return 1
+	}
+
+	age := now.Sub(info.ModTime())
+	if age > healthcheckMaxAge {
+		fmt.Fprintf(os.Stdout, "may be stalled (last update: %s ago)\n", age.Round(time.Second))
+		return 1
+	}
+
+	fmt.Fprintf(os.Stdout, "healthy (last update: %s ago)\n", age.Round(time.Second))
+	return 0
 }
 
 // setupLogger configures the logger based on verbosity level.
