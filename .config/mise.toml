@@ -8,5 +8,5 @@
 # owns go.mod, GitHub Actions refs, and base images (see .github/renovate.json5).
 [tools]
 # Keep in sync with the `go` directive in go.mod.
-go = "1.25.5"
+go = "1.27.5"
 golangci-lint = "2.16.0"
