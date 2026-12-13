@@ -295,7 +295,7 @@ func deviceKey(deviceCfg *config.DeviceConfig) string {
 func (d *Decoder) runSupervisor(ctx context.Context, deviceCfg *config.DeviceConfig) {
 	defer d.wg.Done()
 
-	logger := d.logger.With("device", deviceCfg.Name, "address", deviceCfg.Address)
+	logger := d.logger.With("device", deviceCfg.Name)
 
 	// A configured Signature API token is validated up front to fail fast.
 	// Legacy View devices use the PIN instead and connect without a token.
@@ -304,7 +304,7 @@ func (d *Decoder) runSupervisor(ctx context.Context, deviceCfg *config.DeviceCon
 		var err error
 		token, err = parseAuthToken(deviceCfg.AuthToken)
 		if err != nil {
-			logger.Error("Invalid auth token; supervisor exiting", "error", err)
+			logger.Error("Invalid auth token; supervisor exiting", "address", deviceCfg.Address, "error", err)
 			d.fatal(err)
 			return
 		}
@@ -337,7 +337,7 @@ func (d *Decoder) runSupervisor(ctx context.Context, deviceCfg *config.DeviceCon
 			if ctx.Err() != nil {
 				return
 			}
-			logger.Error("Failed to connect to device", "error", err)
+			logger.Error("Failed to connect to device", "address", adv.Address, "error", err)
 			delay = nextReconnectDelay(delay, d.config.BLE.DeviceRetryInterval())
 			continue
 		}
@@ -351,7 +351,7 @@ func (d *Decoder) runSupervisor(ctx context.Context, deviceCfg *config.DeviceCon
 		sessionErr := d.runProtocolSession(ctx, device, adv.Address, deviceCfg, token, logger)
 
 		if err := device.Disconnect(); err != nil {
-			logger.Debug("Failed to disconnect device after session", "error", err)
+			logger.Debug("Failed to disconnect device after session", "address", adv.Address, "error", err)
 		}
 		d.releaseClaim(adv.Address, deviceCfg)
 		if ctx.Err() != nil {
@@ -362,11 +362,11 @@ func (d *Decoder) runSupervisor(ctx context.Context, deviceCfg *config.DeviceCon
 			// A clean session end is a completed poll cycle (the Legacy
 			// View protocol is one poll per connection); reconnect
 			// immediately without the backoff ladder.
-			logger.Info("Session completed; reconnecting for the next cycle")
+			logger.Info("Session completed; reconnecting for the next cycle", "address", adv.Address)
 		} else {
 			// runProtocolSession returns an error only on connection loss
 			// or failure.
-			logger.Warn("BLE session ended; reconnecting", "error", sessionErr)
+			logger.Warn("BLE session ended; reconnecting", "address", adv.Address, "error", sessionErr)
 		}
 		delay = sessionBackoffDelay(sessionErr, delay, d.config.BLE.DeviceRetryInterval())
 	}

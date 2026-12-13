@@ -83,14 +83,14 @@ func runLegacySession(
 	logger.Info("Legacy login accepted", "address", deviceAddr)
 
 	// One get-data round trip per connection.
-	dashboard, advanced, history, pollErr := legacyPoll(ctx, device, frames.channel(), logger)
+	dashboard, advanced, history, pollErr := legacyPoll(ctx, device, frames.channel())
 	if pollErr != nil {
 		return fmt.Errorf("poll failed: %w", pollErr)
 	}
 
 	firmware := fmt.Sprintf("%d.%02d", hello.majorVersion, hello.minorVersion)
 	emit(legacySnapshot(&dashboard, &advanced, history, firmware), legacyAttributes(hello, &dashboard, history))
-	logger.Info("Legacy poll complete")
+	logger.Info("Legacy poll complete", "address", deviceAddr)
 
 	// Hold the connection for the poll interval so the next cycle starts on
 	// schedule, then end the session cleanly so the supervisor reconnects.
@@ -106,7 +106,6 @@ func legacyPoll(
 	ctx context.Context,
 	device ble.Device,
 	frames <-chan []byte,
-	logger *slog.Logger,
 ) (legacyDashboard, legacyAdvanced, []byte, error) {
 	// An acknowledged write keeps CoreBluetooth's flow control happy on
 	// long-lived connections; write-without-response stalls after idle
@@ -146,7 +145,6 @@ func legacyPoll(
 		return legacyDashboard{}, legacyAdvanced{}, nil, historyErr
 	}
 
-	logger.Debug("Legacy poll complete")
 	return dashboard, advanced, history, nil
 }
 
