@@ -2,25 +2,17 @@
 package config
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 
-	"github.com/creasty/defaults"
-	"gopkg.in/yaml.v3"
+	haconfig "github.com/markis/ha-mqtt/config"
 )
 
 // Static errors for better error handling.
 var (
-	ErrConfigNotFound      = errors.New("configuration file not found")
-	ErrUnsupportedFormat   = errors.New("unsupported configuration file format")
 	ErrNoDevicesConfigured = errors.New("at least one device must be configured")
 	ErrMQTTHostRequired    = errors.New("MQTT host must be specified")
-	ErrInvalidVerbosity    = errors.New("invalid verbosity level")
 	ErrDeviceAddressEmpty  = errors.New("device address cannot be empty when multiple devices are configured")
 	ErrInvalidDeviceAddr   = errors.New("invalid device address")
 	ErrDeviceNameEmpty     = errors.New("device name cannot be empty")
@@ -28,9 +20,6 @@ var (
 	ErrInvalidPassword     = errors.New("invalid device password")
 	ErrInvalidDeviceRetry  = errors.New("ble.device_retry_seconds must be at least 1")
 	ErrDuplicateDeviceAddr = errors.New("duplicate device address")
-	ErrFileRead            = errors.New("unable to read configuration file")
-	ErrJSONFormat          = errors.New("invalid JSON format")
-	ErrYAMLFormat          = errors.New("invalid YAML format")
 )
 
 // SearchPaths defines the order in which configuration files are searched.
@@ -43,30 +32,14 @@ var SearchPaths = []string{
 
 // LoadConfig loads configuration from the first found config file or from the specified path.
 func LoadConfig(configPath string) (*Config, error) {
-	var err error
-
-	// If no config path is provided, search for the config file in the default locations
-	if configPath == "" {
-		for _, path := range SearchPaths {
-			if fileExists(path) {
-				configPath = path
-				break
-			}
-		}
-		if configPath == "" {
-			return nil, fmt.Errorf("%w in search paths: %v", ErrConfigNotFound, SearchPaths)
-		}
-	}
-
-	// Check if the file exists and is readable
-	if !fileExists(configPath) {
-		return nil, fmt.Errorf("%w: %s", ErrConfigNotFound, configPath)
-	}
-
-	// Load the configuration based on file extension
-	config, err := loadConfigFile(configPath)
+	path, err := haconfig.Locate(configPath, SearchPaths)
 	if err != nil {
-		return nil, fmt.Errorf("failed to load configuration file %s: %w", configPath, err)
+		return nil, err //nolint:wrapcheck // Locate already names the file or search paths
+	}
+
+	config := &Config{}
+	if loadErr := haconfig.Load(path, config); loadErr != nil {
+		return nil, fmt.Errorf("failed to load configuration file %s: %w", path, loadErr)
 	}
 
 	// Apply defaults
@@ -79,6 +52,10 @@ func LoadConfig(configPath string) (*Config, error) {
 			return nil, err
 		}
 	}
+
+	// Fill MQTT and Home Assistant settings the file left out. BaseTopic has
+	// no struct-tag default because it is application-specific.
+	config.MQTT.SetDefaults("csi")
 
 	// Normalize device fields (addresses, tokens) before validation
 	config = normalizeDevices(config)
@@ -93,60 +70,14 @@ func LoadConfig(configPath string) (*Config, error) {
 
 // configureMQTTFromSupervisor retrieves MQTT configuration from the Home Assistant Supervisor.
 func configureMQTTFromSupervisor(config *Config) (*Config, error) {
-	supervisorMQTT, err := GetMQTTFromSupervisor()
-	if err != nil && !errors.Is(err, ErrSupervisorNoToken) {
+	supervisorMQTT, err := haconfig.GetMQTTFromSupervisor()
+	if err != nil && !errors.Is(err, haconfig.ErrSupervisorNoToken) {
 		return nil, fmt.Errorf("failed to get MQTT config from supervisor: %w", err)
 	}
 	if supervisorMQTT != nil {
 		config.MQTT = *supervisorMQTT
-		// Apply default values for fields not provided by supervisor
-		if config.MQTT.BaseTopic == "" {
-			config.MQTT.BaseTopic = "csi"
-		}
-		if config.MQTT.HomeAssistant.StatusTopic == "" {
-			config.MQTT.HomeAssistant.StatusTopic = "homeassistant/status"
-		}
-		if config.MQTT.HomeAssistant.DiscoveryPrefix == "" {
-			config.MQTT.HomeAssistant.DiscoveryPrefix = "homeassistant"
-		}
+		config.MQTT.SetDefaults("csi")
 	}
-	return config, nil
-}
-
-// loadConfigFile loads a configuration file based on its extension.
-func loadConfigFile(configPath string) (*Config, error) {
-	// Clean the path to prevent directory traversal
-	cleanPath := filepath.Clean(configPath)
-
-	data, err := os.ReadFile(cleanPath)
-	if err != nil {
-		return nil, errors.Join(ErrFileRead, err)
-	}
-
-	config := &Config{}
-
-	// Set default values first
-	if defaultsErr := defaults.Set(config); defaultsErr != nil {
-		return nil, fmt.Errorf("failed to set default values: %w", defaultsErr)
-	}
-
-	ext := strings.ToLower(filepath.Ext(configPath))
-
-	switch ext {
-	case ".json", ".js":
-		err = json.Unmarshal(data, config)
-		if err != nil {
-			return nil, errors.Join(ErrJSONFormat, err)
-		}
-	case ".yaml", ".yml":
-		err = yaml.Unmarshal(data, config)
-		if err != nil {
-			return nil, errors.Join(ErrYAMLFormat, err)
-		}
-	default:
-		return nil, fmt.Errorf("%w: %s", ErrUnsupportedFormat, ext)
-	}
-
 	return config, nil
 }
 
@@ -175,9 +106,8 @@ func validateConfig(config *Config) error {
 	}
 
 	// Validate verbosity level
-	if !slices.Contains(ValidVerbosityLevels(), config.General.Verbosity) {
-		return fmt.Errorf("%w '%s', must be one of: %v",
-			ErrInvalidVerbosity, config.General.Verbosity, ValidVerbosityLevels())
+	if err := haconfig.ValidateVerbosity(config.General.Verbosity); err != nil {
+		return fmt.Errorf("general.verbosity: %w", err)
 	}
 
 	// Validate the device reconnect backoff cap
@@ -186,7 +116,6 @@ func validateConfig(config *Config) error {
 	}
 
 	// Validate each device
-	seenAddresses := make(map[string]struct{}, len(config.Devices))
 	for i := range config.Devices {
 		if err := validateDevice(&config.Devices[i]); err != nil {
 			return fmt.Errorf("device %d (%s): %w", i+1, config.Devices[i].Name, err)
@@ -202,6 +131,7 @@ func validateConfig(config *Config) error {
 		}
 	}
 
+	seenAddresses := make(map[string]struct{}, len(config.Devices))
 	for i := range config.Devices {
 		address := NormalizeAddress(config.Devices[i].Address)
 		if _, exists := seenAddresses[address]; exists {
@@ -295,13 +225,4 @@ func isValidPassword(password string) bool {
 		}
 	}
 	return true
-}
-
-// fileExists checks if a file exists and is readable.
-func fileExists(path string) bool {
-	info, err := os.Stat(path)
-	if os.IsNotExist(err) {
-		return false
-	}
-	return !info.IsDir()
 }

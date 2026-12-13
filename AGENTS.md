@@ -64,7 +64,7 @@ import (
     "fmt"
 
     // Third-party imports second
-    "github.com/eclipse/paho.mqtt.golang"
+    "github.com/markis/ha-mqtt/bridge"
     "gopkg.in/yaml.v3"
 
     // Local imports last (prefixed with module name)
@@ -152,11 +152,13 @@ The hardware (BLE) layer is isolated behind interfaces so tests never need a Blu
 
 - `internal/ble` - BLE hardware access (scan, connect, GATT profile resolution: CSI or NUS). Wraps `tinygo.org/x/bluetooth` (BlueZ over D-Bus on Linux; pure Go, no CGO).
 - `internal/decoder` - Both device protocols and the per-device supervision with reconnect backoff. Protocol selection by GATT profile (`Profile() == "NUS"` → Legacy View, else Signature). Inject `ble.DeviceSource` fakes in tests.
-- `internal/mqtt` - MQTT client (paho) with TLS, reconnect, bounded operations.
-- `internal/discovery` - Home Assistant MQTT discovery payloads (one HA device per BLE device, entity set per protocol).
-- `internal/controller` - Lifecycle, signal handling, main loop over decoder channels, health check heartbeat, sleep mode.
-- `internal/config` - YAML/JSON config loading with defaults and validation, Home Assistant Supervisor MQTT lookup.
+- `internal/mqtt` - Removed: the MQTT client now comes from `github.com/markis/ha-mqtt/mqtt`.
+- `internal/discovery` - Device entity tables (Signature and Legacy View) plus the payload assembly that feeds `ha-mqtt`'s discovery Builder; one HA device per BLE device.
+- `internal/controller` - Wires the BLE decoder to `ha-mqtt`'s `bridge` (availability, discovery refresh, retained publishing) and `runner` (restart, sleep mode, health check, signal handling).
+- `internal/config` - Application-specific settings (BLE, devices) around the shared MQTT/TLS/Home Assistant config from `github.com/markis/ha-mqtt/config`, plus validation.
 - `cmd/csibledump` - Diagnostic tool: `-scan`, `-scan-all`, `-gatt`, `-sniff`, and the full decoder pipeline printing decoded JSON (no MQTT). Use it for live hardware testing.
+
+The MQTT and Home Assistant plumbing (`mqtt`, `discovery` payload types and topics, `config` MQTT settings, the availability/discovery lifecycle, the health-check heartbeat and the supervision loop) lives in the shared [ha-mqtt](https://github.com/markis/ha-mqtt) library. Change it there rather than duplicating it here.
 
 ## Protocol Constants
 
@@ -190,7 +192,7 @@ Always run `make lint` or `make check-all` before committing code.
 ## Dependencies
 
 Key dependencies:
-- `github.com/eclipse/paho.mqtt.golang` - MQTT client library
+- `github.com/markis/ha-mqtt` - Shared MQTT transport, Home Assistant discovery, config, bridge and supervision
 - `tinygo.org/x/bluetooth` - BLE stack (BlueZ via D-Bus on Linux; needs bluetoothd running)
 - `gopkg.in/yaml.v3` - YAML parsing
 - `github.com/creasty/defaults` - Struct field defaults
