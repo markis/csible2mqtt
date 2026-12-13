@@ -1,0 +1,25 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  // Dependabot (.github/dependabot.yml) owns gomod, github-actions and docker
+  // updates; Renovate exists here only to bump the tool pins in
+  // .config/mise.toml so local dev and CI stay in lockstep.
+  enabledManagers: ["mise"],
+
+  // Use GitHub's native auto-merge: Renovate arms the PR and GitHub merges it
+  // once the required checks (lint, test, build) all pass. The "main" ruleset
+  // defines which checks are required.
+  platformAutomerge: true,
+
+  packageRules: [
+    {
+      description: "Automerge mise tool pin updates when CI is green",
+      matchManagers: ["mise"],
+      automerge: true,
+      automergeType: "pr",
+      // The repository is squash-merge only; matches the Dependabot
+      // automerge workflow's `gh pr merge --auto --squash`.
+      automergeStrategy: "squash",
+    },
+  ],
+}

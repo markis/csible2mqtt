@@ -1,5 +1,5 @@
 ---
-name: "lint"
+name: "go"
 
 on:
   push:
@@ -24,4 +24,16 @@ jobs:
 
       - name: golangci-lint
         run: mise exec -- golangci-lint run
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools from .config/mise.toml
+        uses: jdx/mise-action@v5
+
+      - name: go test
+        run: mise exec -- go test ./...
 
