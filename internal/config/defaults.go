@@ -40,7 +40,7 @@ func DefaultConfig() *Config {
 		config.BLE.DeviceRetrySeconds = DefaultDeviceRetrySeconds
 		config.BLE.PacketSize = DefaultPacketSize
 		config.MQTT.Port = haconfig.DefaultMQTTPort
-		config.MQTT.HomeAssistant.Enabled = true
+		config.MQTT.HomeAssistant.Enabled = haconfig.Bool(true)
 		config.MQTT.HomeAssistant.DiscoveryPrefix = haconfig.DefaultDiscoveryPrefix
 		config.MQTT.HomeAssistant.StatusTopic = haconfig.DefaultHomeAssistantStatusTopic
 	}

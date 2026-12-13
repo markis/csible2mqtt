@@ -107,7 +107,7 @@ func TestDefaultValues(t *testing.T) {
 	if config.MQTT.BaseTopic != testBaseTopic {
 		t.Errorf("Expected base_topic '%s', got '%s'", testBaseTopic, config.MQTT.BaseTopic)
 	}
-	if !config.MQTT.HomeAssistant.Enabled {
+	if !config.MQTT.HomeAssistant.IsEnabled() {
 		t.Error("Expected homeassistant.enabled to default to true")
 	}
 	if config.MQTT.HomeAssistant.DiscoveryPrefix != "homeassistant" {
