@@ -98,7 +98,7 @@ func (c *Controller) Run() error {
 		return fmt.Errorf("%w: %w", ErrRunner, err)
 	}
 
-	if err := app.Run(); err != nil {
+	if err := app.RunWithSignals(); err != nil {
 		return fmt.Errorf("failed to run application: %w", err)
 	}
 

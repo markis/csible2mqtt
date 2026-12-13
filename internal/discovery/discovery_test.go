@@ -67,7 +67,7 @@ func TestGenerateDiscoveryPayload(t *testing.T) {
 	if salt.UniqueID != testDeviceID+"_salt_remaining" {
 		t.Errorf("Expected unique id '%s', got '%s'", testDeviceID+"_salt_remaining", salt.UniqueID)
 	}
-	if salt.ValueTemplate != "{{ value_json.salt_remaining }}" {
+	if salt.ValueTemplate != "{{ value_json['salt_remaining'] }}" {
 		t.Errorf("Expected salt value template, got '%s'", salt.ValueTemplate)
 	}
 	if salt.UnitOfMeasurement != "lb" {
@@ -86,7 +86,7 @@ func TestGenerateDiscoveryPayload(t *testing.T) {
 	if lastSeen.DeviceClass != hads.DeviceClassTimestamp {
 		t.Errorf("Expected timestamp device class, got '%s'", lastSeen.DeviceClass)
 	}
-	if lastSeen.ValueTemplate != "{{ value_json.lastseen }}" {
+	if lastSeen.ValueTemplate != "{{ value_json['lastseen'] }}" {
 		t.Errorf("Expected lastseen template, got '%s'", lastSeen.ValueTemplate)
 	}
 
