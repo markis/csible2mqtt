@@ -8,3 +8,6 @@ coverage.*
 /config.yaml
 /deploy/
 /diag/
+
+# codegraph index (local tooling)
+.codegraph/
