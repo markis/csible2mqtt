@@ -20,6 +20,9 @@ type Message struct {
 	// Protocol identifies the device protocol: ProtocolSignature or
 	// ProtocolLegacyView.
 	Protocol string
+	// RSSI is the received signal strength in dBm from the advertisement
+	// that led to this connection.
+	RSSI int16
 	// Config is the configuration of the device that produced the message.
 	Config *config.DeviceConfig
 	// State holds the entity values keyed by entity object ID.

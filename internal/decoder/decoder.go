@@ -348,7 +348,7 @@ func (d *Decoder) runSupervisor(ctx context.Context, deviceCfg *config.DeviceCon
 
 		logger.Info("Device acquired", "address", adv.Address, "profile", device.Profile())
 
-		sessionErr := d.runProtocolSession(ctx, device, adv.Address, deviceCfg, token, logger)
+		sessionErr := d.runProtocolSession(ctx, device, adv.Address, adv.RSSI, deviceCfg, token, logger)
 
 		if err := device.Disconnect(); err != nil {
 			logger.Debug("Failed to disconnect device after session", "address", adv.Address, "error", err)
@@ -392,12 +392,13 @@ func (d *Decoder) runProtocolSession(
 	ctx context.Context,
 	device ble.Device,
 	deviceAddr string,
+	rssi int16,
 	deviceCfg *config.DeviceConfig,
 	token []byte,
 	logger *slog.Logger,
 ) error {
 	emit := func(snapshot, attributes map[string]any) {
-		d.emitMessage(deviceCfg, deviceAddr, sessionProtocol(device), snapshot, attributes)
+		d.emitMessage(deviceCfg, deviceAddr, sessionProtocol(device), rssi, snapshot, attributes)
 	}
 
 	if device.Profile() == "NUS" {
@@ -459,16 +460,23 @@ func (d *Decoder) connectDevice(ctx context.Context, adv ble.Advertisement) (ble
 
 // emitMessage wraps a session snapshot into a Message and delivers it to
 // the controller channel.
-func (d *Decoder) emitMessage(deviceCfg *config.DeviceConfig, address, protocol string, snapshot, attributes map[string]any) {
+func (d *Decoder) emitMessage(deviceCfg *config.DeviceConfig, address, protocol string, rssi int16, snapshot, attributes map[string]any) {
 	msg := &Message{
 		DeviceID:   address,
 		Protocol:   protocol,
+		RSSI:       rssi,
 		Config:     deviceCfg,
 		State:      snapshot,
 		Attributes: attributes,
 	}
 	attributes["address"] = address
 	attributes["protocol"] = protocol
+	if rssi != 0 {
+		// The signal strength from the advertisement that led to this
+		// connection; zero means the platform did not report one.
+		snapshot["rssi"] = rssi
+		attributes["rssi"] = rssi
+	}
 
 	d.mu.Lock()
 	d.reported[deviceKey(deviceCfg)] = true

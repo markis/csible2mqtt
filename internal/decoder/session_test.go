@@ -206,6 +206,22 @@ func TestSessionCrcErrorNAKs(t *testing.T) {
 
 // TestDecoderEndToEnd drives the decoder against a scripted device source
 // and verifies message delivery and reported-state tracking.
+// verifyMessageRSSI asserts the RSSI from the advertisement flows through to
+// the message, its state snapshot, and its attributes.
+func verifyMessageRSSI(t *testing.T, msg *Message, want int16) {
+	t.Helper()
+
+	if msg.RSSI != want {
+		t.Errorf("Message.RSSI = %d, want %d", msg.RSSI, want)
+	}
+	if got := msg.State["rssi"]; got != want {
+		t.Errorf("state rssi = %v, want %d", got, want)
+	}
+	if got := msg.Attributes["rssi"]; got != want {
+		t.Errorf("attributes rssi = %v, want %d", got, want)
+	}
+}
+
 func TestDecoderEndToEnd(t *testing.T) {
 	source := newFakeDeviceSource()
 	cfg := testConfig(testDeviceAddr)
@@ -224,7 +240,7 @@ func TestDecoderEndToEnd(t *testing.T) {
 
 	// Advertise the device, repeating like a real peripheral until the
 	// decoder connects.
-	adv := ble.Advertisement{Address: testDeviceAddr, Name: "C2_01", RSSI: -55}
+	adv := ble.Advertisement{Address: testDeviceAddr, Name: "C2_01", RSSI: -67}
 	go func() {
 		for {
 			source.advertise(adv)
@@ -275,6 +291,7 @@ func TestDecoderEndToEnd(t *testing.T) {
 	if msg.Attributes["address"] != testDeviceAddr {
 		t.Errorf("attributes address = %v, want %s", msg.Attributes["address"], testDeviceAddr)
 	}
+	verifyMessageRSSI(t, msg, -67)
 
 	if !decoder.AllDevicesReported() {
 		t.Error("AllDevicesReported should be true after the first message")

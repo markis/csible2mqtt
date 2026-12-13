@@ -139,6 +139,7 @@ Each configured device gets a Home Assistant device with the entity set matching
 | `regen_days` / `days_to_regen` | Regeneration schedule |
 | `water_used_yesterday` | Yesterday's usage (gal) |
 | `firmware_version` | Valve firmware |
+| `signal_strength` | BLE signal strength from the last connection (dBm) |
 | `last_seen` | Last update timestamp |
 
 The full decoded state (serial number, 62-day water usage history, raw ADC) is published on the device's attributes topic.
@@ -162,6 +163,7 @@ The full decoded state (serial number, 62-day water usage history, raw ADC) is p
 | `days_until_regen` / `days_since_last_regen` / `gallons_since_last_regen` | Regen scheduling |
 | `regen_counter` | Regen count |
 | `valve_error` | Valve error state |
+| `signal_strength` | BLE signal strength from the last connection (dBm) |
 | `last_seen` | Last update timestamp |
 
 The full decoded device state (dealer info, cycle settings, counters, MTU, error logs count, and more) is published on the device's attributes topic.
@@ -200,7 +202,7 @@ csible2mqtt implements two Chandler Systems device protocols in Go, selected by 
 ## Limitations
 
 - Read-only: the write commands the protocols support (trigger regen, set time, ...) are not yet exposed over MQTT.
-- Connection RSSI is not exposed by the BLE stack used here, so there is no RSSI entity.
+- RSSI is the signal strength from the advertisement that led to each connection, refreshed every poll cycle; there is no continuous per-notification RSSI while connected.
 - Device credentials are per-device (PIN or API token); there is no pairing or bonding (the protocols' only security is the app-level credential).
 
 ## Development

@@ -100,6 +100,7 @@ var signatureEntities = []entity{
 	},
 	{ObjectID: "regen_counter", Name: "Regen Counter", Platform: platformSensor, Icon: "mdi:numeric"},
 	{ObjectID: "valve_error", Name: "Valve Error", Platform: platformSensor, Icon: "mdi:alert-circle"},
+	rssiEntity,
 }
 
 // legacyViewEntities lists the entities published for Legacy View valves
@@ -135,6 +136,19 @@ var legacyViewEntities = []entity{
 		ObjectID: "water_used_yesterday", Name: "Water Used Yesterday", Platform: platformSensor,
 		DeviceClass: deviceClassWater, Unit: unitGallon, Icon: iconWater, DisplayPrecision: 0,
 	},
+	rssiEntity,
+}
+
+// rssiEntity is the signal strength entity, published by both protocols
+// from the advertisement that led to each connection.
+var rssiEntity = entity{
+	ObjectID:    "rssi",
+	Name:        "Signal Strength",
+	Platform:    platformSensor,
+	DeviceClass: "signal_strength",
+	StateClass:  stateClassMeasurement,
+	Unit:        "dBm",
+	Icon:        "mdi:signal",
 }
 
 // modelForProtocol returns the Home Assistant device model for a protocol.
