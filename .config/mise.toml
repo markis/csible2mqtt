@@ -4,8 +4,8 @@
 # exactly these versions, so `make lint` and CI run the same golangci-lint
 # build. Bump the version here only — never in the workflow.
 #
-# NOTE: Dependabot manages the action refs, not these pins; Renovate's native
-# mise manager is what opens bump PRs for this file.
+# NOTE: Renovate's native mise manager opens bump PRs for these pins; it also
+# owns go.mod, GitHub Actions refs, and base images (see .github/renovate.json5).
 [tools]
 # Keep in sync with the `go` directive in go.mod.
 go = "1.25.5"

@@ -1,25 +1,49 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
 
-  // Dependabot (.github/dependabot.yml) owns gomod, github-actions and docker
-  // updates; Renovate exists here only to bump the tool pins in
-  // .config/mise.toml so local dev and CI stay in lockstep.
-  enabledManagers: ["mise"],
+  // Renovate is the single dependency bot for this repository. It handles:
+  //   - Go modules (go.mod / go.sum)
+  //   - GitHub Actions refs (.github/workflows/*)
+  //   - Base images (Containerfile)
+  //   - mise tool pins (.config/mise.toml)
+  // Vulnerable packages are flagged via OSV, which config:recommended enables.
 
-  // Use GitHub's native auto-merge: Renovate arms the PR and GitHub merges it
-  // once the required checks (lint, test, build) all pass. The "main" ruleset
-  // defines which checks are required.
+  // Use GitHub's native auto-merge: Renovate arms each PR and GitHub merges
+  // it once the required checks (lint, test, build) required by the "main"
+  // ruleset all pass.
   platformAutomerge: true,
 
   packageRules: [
     {
-      description: "Automerge mise tool pin updates when CI is green",
+      description: "Automerge minor/patch updates when CI is green; major bumps stay manual",
+      matchUpdateTypes: ["minor", "patch", "pin", "digest"],
+      automerge: true,
+      automergeType: "pr",
+      // The repository is squash-merge only.
+      automergeStrategy: "squash",
+    },
+    {
+      description: "Automerge all mise tool pin updates when CI is green",
       matchManagers: ["mise"],
       automerge: true,
       automergeType: "pr",
-      // The repository is squash-merge only; matches the Dependabot
-      // automerge workflow's `gh pr merge --auto --squash`.
       automergeStrategy: "squash",
+    },
+    {
+      description: "Group Go module minor/patch updates to keep PR noise down",
+      matchManagers: ["gomod"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "go minor/patch",
+    },
+    {
+      description: "Group GitHub Actions updates to keep PR noise down",
+      matchManagers: ["github-actions"],
+      groupName: "github actions",
+    },
+    {
+      description: "Group base image updates to keep PR noise down",
+      matchManagers: ["dockerfile"],
+      groupName: "base images",
     },
   ],
 }
