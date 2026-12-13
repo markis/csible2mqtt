@@ -33,6 +33,10 @@ docker run -d \
 > blocked (`bluetoothctl power on`, `rfkill unblock bluetooth`).
 > On Raspberry Pi OS / DietPi, make sure Bluetooth is not disabled
 > (`dtoverlay=disable-bt` absent from /boot/config.txt, BlueZ installed).
+> The image runs as a non-root user; because the system D-Bus daemon refuses
+> connections from UIDs without a host passwd entry, run with a UID that
+> exists on the host — for example `--user 1000:1000` — or add the
+> distroless user (uid 65532) to the host.
 
 ### Docker Compose
 
