@@ -19,13 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-
-      - name: Install tools from mise.toml
+      - name: Install tools from .config/mise.toml
         uses: jdx/mise-action@v5
 
       - name: golangci-lint
-        run: golangci-lint run
+        run: mise exec -- golangci-lint run
 

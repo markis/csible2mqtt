@@ -7,4 +7,6 @@
 # NOTE: Dependabot manages the action refs, not these pins; Renovate's native
 # mise manager is what opens bump PRs for this file.
 [tools]
+# Keep in sync with the `go` directive in go.mod.
+go = "1.25.5"
 golangci-lint = "2.16.0"

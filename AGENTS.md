@@ -31,7 +31,7 @@ make lint                     # Lint code with strict rules (via golangci-lint)
 make lint-fix                 # Lint and auto-fix issues
 make fmt                      # Format code (gofumpt + goimports)
 make check-all                # Run fmt + lint + test (full quality check)
-golangci-lint run             # Direct linting
+golangci-lint run             # Direct linting (mise exec -- golangci-lint run uses the pinned version)
 ```
 
 ### Other Commands
@@ -41,7 +41,7 @@ make deps                     # Update and download dependencies
 make run                      # Run with sample config
 make docker                   # Build Docker image
 make docker-test              # Run integration tests with docker compose
-make install-tools            # Install development tools (golangci-lint)
+make install-tools            # Install tools pinned by .config/mise.toml (via mise)
 make setup-dev                # Complete development environment setup
 ```
 

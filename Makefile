@@ -2,6 +2,11 @@ BINARY_NAME=csible2mqtt
 VERSION=$(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS=-ldflags "-X csible2mqtt/pkg/version.Version=$(VERSION)"
 
+# Run golangci-lint through mise so the version pinned in .config/mise.toml is
+# used (matching CI). Fall back to whatever is on PATH if mise is unavailable.
+MISE := $(shell command -v mise >/dev/null 2>&1 && echo mise)
+GOLANGCI_LINT := $(if $(MISE),$(MISE) exec -- golangci-lint,golangci-lint)
+
 .PHONY: help build build-all test test-coverage docker docker-test clean fmt lint lint-fix install-tools check-all setup-dev deps run version
 
 .DEFAULT_GOAL := help
@@ -36,16 +41,16 @@ clean: ## Clean build artifacts
 	cd integration-tests && docker compose down -v
 
 fmt: ## Format code
-	golangci-lint fmt
+	$(GOLANGCI_LINT) fmt
 
 lint: ## Lint code with strict rules
-	golangci-lint run
+	$(GOLANGCI_LINT) run
 
 lint-fix: ## Lint code and auto-fix issues
-	golangci-lint run --fix
+	$(GOLANGCI_LINT) run --fix
 
-install-tools: ## Install development tools
-	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+install-tools: ## Install development tools (pinned by .config/mise.toml)
+	mise install
 
 check-all: fmt lint test ## Run all quality checks
 
