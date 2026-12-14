@@ -12,8 +12,8 @@ github.com/google/go-cmp v0.6.0/go.mod h1:17dUlkBOakJ0+DkrSSNjCkIjxS6bF9zb3elmeN
 github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
 github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
 github.com/konsorten/go-windows-terminal-sequences v1.0.1/go.mod h1:T0+1ngSBFLxvqU3pZ+m/2kptfBszLMUkC4ZK/EgS/cQ=
-github.com/markis/ha-mqtt v0.2.1 h1:Z2LKtVWffMCFjv3c3S55Ko0VfhYgkeHJ0cUxB5J1kU0=
-github.com/markis/ha-mqtt v0.2.1/go.mod h1:LZk9L77JXEJY6B1yn4qkho3FTzmMrMchKy4uwko3vbQ=
+github.com/markis/ha-mqtt v0.2.2 h1:M3XJwDu8ubwub8wy6GFBiqt6krQKaCXO7Bb2wvHa6fg=
+github.com/markis/ha-mqtt v0.2.2/go.mod h1:LZk9L77JXEJY6B1yn4qkho3FTzmMrMchKy4uwko3vbQ=
 github.com/mochi-mqtt/server/v2 v2.7.9 h1:y0g4vrSLAag7T07l2oCzOa/+nKVLoazKEWAArwqBNYI=
 github.com/mochi-mqtt/server/v2 v2.7.9/go.mod h1:lZD3j35AVNqJL5cezlnSkuG05c0FCHSsfAKSPBOSbqc=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
