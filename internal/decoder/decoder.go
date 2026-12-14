@@ -353,54 +353,70 @@ func (d *Decoder) runSupervisor(ctx context.Context, deviceCfg *config.DeviceCon
 			delay = 0
 		}
 
-		adv, err := d.waitForAdvertisement(ctx, deviceCfg)
-		if err != nil {
-			if ctx.Err() != nil {
-				return
-			}
-			logger.Error("Failed to acquire advertisement", "error", err)
-			delay = nextReconnectDelay(delay, d.config.BLE.DeviceRetryInterval())
-			continue
-		}
-
-		device, err := d.connectDevice(ctx, adv)
-		if err != nil {
-			if ctx.Err() != nil {
-				return
-			}
-			logger.Error("Failed to connect to device", "address", adv.Address, "error", err)
-			delay = nextReconnectDelay(delay, d.config.BLE.DeviceRetryInterval())
-			continue
-		}
-
-		if d.onDeviceAcquired != nil {
-			d.onDeviceAcquired()
-		}
-
-		logger.Info("Device acquired", "address", adv.Address, "profile", device.Profile())
-
-		sessionErr := d.runProtocolSession(ctx, device, adv.Address, adv.RSSI, deviceCfg, token, logger)
-
-		if err := device.Disconnect(); err != nil {
-			logger.Debug("Failed to disconnect device after session", "address", adv.Address, "error", err)
-		}
-		d.releaseClaim(adv.Address, deviceCfg)
-		if ctx.Err() != nil {
+		var done bool
+		delay, done = d.superviseOnce(ctx, deviceCfg, token, logger, delay)
+		if done {
 			return
 		}
-
-		if sessionErr == nil {
-			// A clean session end is a completed poll cycle (the Legacy
-			// View protocol is one poll per connection); reconnect
-			// immediately without the backoff ladder.
-			logger.Info("Session completed; reconnecting for the next cycle", "address", adv.Address)
-		} else {
-			// runProtocolSession returns an error only on connection loss
-			// or failure.
-			logger.Warn("BLE session ended; reconnecting", "address", adv.Address, "error", sessionErr)
-		}
-		delay = sessionBackoffDelay(sessionErr, delay, d.config.BLE.DeviceRetryInterval())
 	}
+}
+
+// superviseOnce runs a single acquire-connect-session cycle and returns the
+// delay before the next attempt. done reports that ctx was canceled and the
+// supervisor should exit.
+func (d *Decoder) superviseOnce(
+	ctx context.Context,
+	deviceCfg *config.DeviceConfig,
+	token []byte,
+	logger *slog.Logger,
+	delay time.Duration,
+) (time.Duration, bool) {
+	adv, err := d.waitForAdvertisement(ctx, deviceCfg)
+	if err != nil {
+		if ctx.Err() != nil {
+			return 0, true
+		}
+		logger.Error("Failed to acquire advertisement", "error", err)
+		return nextReconnectDelay(delay, d.config.BLE.DeviceRetryInterval()), false
+	}
+
+	device, err := d.connectDevice(ctx, adv)
+	if err != nil {
+		if ctx.Err() != nil {
+			return 0, true
+		}
+		logger.Error("Failed to connect to device", "address", adv.Address, "error", err)
+		return nextReconnectDelay(delay, d.config.BLE.DeviceRetryInterval()), false
+	}
+
+	if d.onDeviceAcquired != nil {
+		d.onDeviceAcquired()
+	}
+
+	logger.Info("Device acquired", "address", adv.Address, "profile", device.Profile())
+
+	sessionErr := d.runProtocolSession(ctx, device, adv.Address, adv.RSSI, deviceCfg, token, logger)
+
+	if err := device.Disconnect(); err != nil {
+		logger.Debug("Failed to disconnect device after session", "address", adv.Address, "error", err)
+	}
+	d.releaseClaim(adv.Address, deviceCfg)
+	if ctx.Err() != nil {
+		return 0, true
+	}
+
+	if sessionErr == nil {
+		// A clean session end is a completed poll cycle (the Legacy View
+		// protocol is one poll per connection); reconnect immediately without
+		// the backoff ladder.
+		logger.Info("Session completed; reconnecting for the next cycle", "address", adv.Address)
+	} else {
+		// runProtocolSession returns an error only on connection loss or
+		// failure.
+		logger.Warn("BLE session ended; reconnecting", "address", adv.Address, "error", sessionErr)
+	}
+
+	return sessionBackoffDelay(sessionErr, delay, d.config.BLE.DeviceRetryInterval()), false
 }
 
 // sessionBackoffDelay returns the reconnect delay after a session ends.

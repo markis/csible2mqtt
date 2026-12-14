@@ -132,23 +132,7 @@ func scanForCSI(adapter *bluetooth.Adapter, logger *slog.Logger, address string,
 	scanReturn := make(chan error, 1)
 
 	go func() {
-		scanReturn <- adapter.Scan(func(_ *bluetooth.Adapter, res bluetooth.ScanResult) {
-			if address != "" && !strings.EqualFold(res.Address.String(), address) {
-				return
-			}
-			for _, mfg := range res.ManufacturerData() {
-				if mfg.CompanyID != ble.ManufacturerIDCSI {
-					continue
-				}
-				logger.Info("CSI advertisement", "address", res.Address.String(),
-					"name", res.LocalName(), "rssi", res.RSSI)
-				select {
-				case matchCh <- res:
-				default:
-				}
-				return
-			}
-		})
+		scanReturn <- adapter.Scan(csiScanHandler(logger, address, matchCh))
 	}()
 
 	deadline := time.After(time.Duration(waitSeconds) * time.Second)
@@ -181,6 +165,32 @@ func scanForCSI(adapter *bluetooth.Adapter, logger *slog.Logger, address string,
 				logger.Error("Failed to stop scan", "error", err)
 			}
 			return bluetooth.ScanResult{}, fmt.Errorf("%w (%ds)", errDeviceNotFoundScan, waitSeconds)
+		}
+	}
+}
+
+// csiScanHandler returns a scan callback that forwards the first matching CSI
+// advertisement to matchCh and ignores everything else.
+func csiScanHandler(
+	logger *slog.Logger,
+	address string,
+	matchCh chan<- bluetooth.ScanResult,
+) func(*bluetooth.Adapter, bluetooth.ScanResult) {
+	return func(_ *bluetooth.Adapter, res bluetooth.ScanResult) {
+		if address != "" && !strings.EqualFold(res.Address.String(), address) {
+			return
+		}
+		for _, mfg := range res.ManufacturerData() {
+			if mfg.CompanyID != ble.ManufacturerIDCSI {
+				continue
+			}
+			logger.Info("CSI advertisement", "address", res.Address.String(),
+				"name", res.LocalName(), "rssi", res.RSSI)
+			select {
+			case matchCh <- res:
+			default:
+			}
+			return
 		}
 	}
 }
@@ -280,34 +290,71 @@ type charPair struct {
 	profile string
 }
 
+// gattProfile names a supported GATT profile and its service and
+// characteristic UUIDs.
+type gattProfile struct {
+	name      string
+	service   string
+	readChar  string
+	writeChar string
+}
+
+// profileUUIDs holds a profile's parsed service and characteristic UUIDs.
+type profileUUIDs struct {
+	service bluetooth.UUID
+	read    bluetooth.UUID
+	write   bluetooth.UUID
+}
+
+// parseProfileUUIDs parses the UUID strings of a profile definition.
+func parseProfileUUIDs(profile gattProfile) (profileUUIDs, error) {
+	serviceUUID, err := bluetooth.ParseUUID(profile.service)
+	if err != nil {
+		return profileUUIDs{}, fmt.Errorf("invalid %s service UUID: %w", profile.name, err)
+	}
+	readUUID, err := bluetooth.ParseUUID(profile.readChar)
+	if err != nil {
+		return profileUUIDs{}, fmt.Errorf("invalid %s read UUID: %w", profile.name, err)
+	}
+	writeUUID, err := bluetooth.ParseUUID(profile.writeChar)
+	if err != nil {
+		return profileUUIDs{}, fmt.Errorf("invalid %s write UUID: %w", profile.name, err)
+	}
+
+	return profileUUIDs{service: serviceUUID, read: readUUID, write: writeUUID}, nil
+}
+
+// matchCharacteristics selects the notify and write characteristics from a
+// discovered set by UUID.
+func matchCharacteristics(characteristics []bluetooth.DeviceCharacteristic, uuids profileUUIDs) charPair {
+	var result charPair
+	for _, char := range characteristics {
+		switch char.UUID().String() {
+		case uuids.read.String():
+			result.read = char
+		case uuids.write.String():
+			result.write = char
+		}
+	}
+
+	return result
+}
+
 // resolveSniffCharacteristics finds the notify and write characteristics on
 // whichever CSI GATT profile the device exposes.
 func resolveSniffCharacteristics(device bluetooth.Device) (charPair, error) {
-	profiles := []struct {
-		name      string
-		service   string
-		readChar  string
-		writeChar string
-	}{
+	profiles := []gattProfile{
 		{"CSI", ble.ServiceUUID, ble.ReadCharUUID, ble.WriteCharUUID},
 		{"NUS", ble.NUSServiceUUID, ble.NUSReadCharUUID, ble.NUSWriteCharUUID},
 	}
 
 	for _, profile := range profiles {
-		serviceUUID, err := bluetooth.ParseUUID(profile.service)
+		uuids, err := parseProfileUUIDs(profile)
 		if err != nil {
-			return charPair{}, fmt.Errorf("invalid %s service UUID: %w", profile.name, err)
-		}
-		readUUID, err := bluetooth.ParseUUID(profile.readChar)
-		if err != nil {
-			return charPair{}, fmt.Errorf("invalid %s read UUID: %w", profile.name, err)
-		}
-		writeUUID, err := bluetooth.ParseUUID(profile.writeChar)
-		if err != nil {
-			return charPair{}, fmt.Errorf("invalid %s write UUID: %w", profile.name, err)
+			return charPair{}, err
 		}
 
-		services, err := device.DiscoverServices([]bluetooth.UUID{serviceUUID})
+		services, err := device.DiscoverServices([]bluetooth.UUID{uuids.service})
 		if err != nil {
 			// A missing service means this profile is absent; try the next one.
 			if errors.Is(err, bluetooth.ErrServiceNotFound) {
@@ -319,20 +366,12 @@ func resolveSniffCharacteristics(device bluetooth.Device) (charPair, error) {
 			continue
 		}
 
-		characteristics, err := services[0].DiscoverCharacteristics([]bluetooth.UUID{readUUID, writeUUID})
+		characteristics, err := services[0].DiscoverCharacteristics([]bluetooth.UUID{uuids.read, uuids.write})
 		if err != nil {
 			return charPair{}, fmt.Errorf("failed to discover %s characteristics: %w", profile.name, err)
 		}
 
-		var result charPair
-		for _, char := range characteristics {
-			switch char.UUID().String() {
-			case readUUID.String():
-				result.read = char
-			case writeUUID.String():
-				result.write = char
-			}
-		}
+		result := matchCharacteristics(characteristics, uuids)
 		if result.read.UUID().String() == "" || result.write.UUID().String() == "" {
 			continue
 		}
@@ -421,28 +460,7 @@ func runScanAll(logger *slog.Logger, waitSeconds int) int {
 	// the wait window is enforced either way.
 	scanReturn := make(chan error, 1)
 	go func() {
-		scanReturn <- adapter.Scan(func(_ *bluetooth.Adapter, res bluetooth.ScanResult) {
-			name := res.LocalName()
-			mfgData := res.ManufacturerData()
-			mfgParts := make([]string, 0, len(mfgData))
-			for _, mfg := range mfgData {
-				mfgParts = append(mfgParts, fmt.Sprintf("0x%04X:%X", mfg.CompanyID, mfg.Data))
-			}
-
-			// Skip empty anonymous packets that flood the 2.4 GHz band.
-			if name == "" && len(mfgParts) == 0 {
-				return
-			}
-
-			line := fmt.Sprintf("ADV  address=%s rssi=%d", res.Address.String(), res.RSSI)
-			if name != "" {
-				line += fmt.Sprintf(" name=%q", name)
-			}
-			if len(mfgParts) > 0 {
-				line += " mfg=" + strings.Join(mfgParts, ",")
-			}
-			writeLine(os.Stdout, line)
-		})
+		scanReturn <- adapter.Scan(scanAllHandler())
 	}()
 
 	deadline := time.After(time.Duration(waitSeconds) * time.Second)
@@ -474,6 +492,33 @@ func runScanAll(logger *slog.Logger, waitSeconds int) int {
 			logger.Info("Scan finished")
 			return 0
 		}
+	}
+}
+
+// scanAllHandler returns a scan callback that prints every advertisement with
+// a local name or manufacturer data.
+func scanAllHandler() func(*bluetooth.Adapter, bluetooth.ScanResult) {
+	return func(_ *bluetooth.Adapter, res bluetooth.ScanResult) {
+		name := res.LocalName()
+		mfgData := res.ManufacturerData()
+		mfgParts := make([]string, 0, len(mfgData))
+		for _, mfg := range mfgData {
+			mfgParts = append(mfgParts, fmt.Sprintf("0x%04X:%X", mfg.CompanyID, mfg.Data))
+		}
+
+		// Skip empty anonymous packets that flood the 2.4 GHz band.
+		if name == "" && len(mfgParts) == 0 {
+			return
+		}
+
+		line := fmt.Sprintf("ADV  address=%s rssi=%d", res.Address.String(), res.RSSI)
+		if name != "" {
+			line += fmt.Sprintf(" name=%q", name)
+		}
+		if len(mfgParts) > 0 {
+			line += " mfg=" + strings.Join(mfgParts, ",")
+		}
+		writeLine(os.Stdout, line)
 	}
 }
 
@@ -570,7 +615,9 @@ func runDecoder(ctx context.Context, source ble.DeviceSource, logger *slog.Logge
 // writeLine writes a line to a writer, treating a broken pipe as success.
 func writeLine(w io.Writer, line string) {
 	if _, err := fmt.Fprintln(w, line); err != nil {
-		os.Stderr.WriteString("write failed: " + err.Error() + "\n")
+		// The output stream is already broken; stderr is the last place left to
+		// report it.
+		fmt.Fprintf(os.Stderr, "write failed: %v\n", err)
 	}
 }
 

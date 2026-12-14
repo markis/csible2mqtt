@@ -1,3 +1,5 @@
+// Package main is the entry point for the csible2mqtt bridge, which reads
+// Chandler Systems BLE water treatment devices and publishes them to MQTT.
 package main
 
 import (
@@ -33,13 +35,19 @@ func main() {
 
 	// Show version
 	if *showVersion {
-		_, _ = os.Stdout.WriteString(version.BuildInfo() + "\n")
+		if _, err := os.Stdout.WriteString(version.BuildInfo() + "\n"); err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to write version: %v\n", err)
+			os.Exit(1)
+		}
 		os.Exit(0)
 	}
 
 	// Show help
 	if *showHelp {
-		showUsage()
+		if err := showUsage(); err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to show usage: %v\n", err)
+			os.Exit(1)
+		}
 		os.Exit(0)
 	}
 
@@ -77,28 +85,37 @@ func main() {
 // check: no device update for five minutes means self-recovery failed.
 const healthcheckMaxAge = 5 * time.Minute
 
+// writeStatusf writes a human-readable health verdict to stdout. The exit code
+// is the contract the container runtime reads, so a failed write is reported
+// on stderr without changing the verdict.
+func writeStatusf(format string, args ...any) {
+	if _, err := fmt.Fprintf(os.Stdout, format, args...); err != nil {
+		fmt.Fprintf(os.Stderr, "healthcheck: failed to write status: %v\n", err)
+	}
+}
+
 // healthcheck reports the container health from the heartbeat file's
 // freshness. The application touches HEALTHCHECK_FILE on every device
 // update and device acquisition; an empty path disables the check.
 func healthcheck(path string, now time.Time) int {
 	if path == "" {
-		_, _ = os.Stdout.WriteString("healthcheck disabled (HEALTHCHECK_FILE not set)\n")
+		writeStatusf("healthcheck disabled (HEALTHCHECK_FILE not set)\n")
 		return 0
 	}
 
 	info, err := os.Stat(filepath.Clean(path)) //nolint:gosec // operator-provided env var, cleaned before use
 	if err != nil {
-		_, _ = os.Stdout.WriteString("healthcheck file not found\n")
+		writeStatusf("healthcheck file not found\n")
 		return 1
 	}
 
 	age := now.Sub(info.ModTime())
 	if age > healthcheckMaxAge {
-		fmt.Fprintf(os.Stdout, "may be stalled (last update: %s ago)\n", age.Round(time.Second))
+		writeStatusf("may be stalled (last update: %s ago)\n", age.Round(time.Second))
 		return 1
 	}
 
-	fmt.Fprintf(os.Stdout, "healthy (last update: %s ago)\n", age.Round(time.Second))
+	writeStatusf("healthy (last update: %s ago)\n", age.Round(time.Second))
 	return 0
 }
 
@@ -132,7 +149,7 @@ func setupLogger(verbosity string) *slog.Logger {
 }
 
 // showUsage displays usage information.
-func showUsage() {
+func showUsage() error {
 	usage := version.BuildInfo() + `
 Chandler Systems BLE to MQTT Bridge for Home Assistant
 
@@ -152,5 +169,9 @@ Configuration file search order:
 
 For more information, visit: https://github.com/markis/csible2mqtt
 `
-	_, _ = os.Stdout.WriteString(usage)
+	if _, err := os.Stdout.WriteString(usage); err != nil {
+		return fmt.Errorf("failed to write usage: %w", err)
+	}
+
+	return nil
 }
