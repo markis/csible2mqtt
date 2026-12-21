@@ -3,7 +3,7 @@ module csible2mqtt
 go 1.25.5
 
 require (
-	github.com/creasty/defaults v1.11.0
+	github.com/creasty/defaults v1.11.1
 	github.com/markis/ha-mqtt v0.2.2
 	gopkg.in/yaml.v3 v3.0.1
 	tinygo.org/x/bluetooth v0.17.0
