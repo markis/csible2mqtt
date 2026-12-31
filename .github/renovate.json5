@@ -1,6 +1,8 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
 
+  extends: ["github>markis/renovate-config", "github>markis/renovate-config:automerge"],
+
   // Renovate is the single dependency bot for this repository. It handles:
   //   - Go modules (go.mod / go.sum)
   //   - GitHub Actions refs (.github/workflows/*)
@@ -11,39 +13,7 @@
   // Use GitHub's native auto-merge: Renovate arms each PR and GitHub merges
   // it once the required checks (lint, test, build) required by the "main"
   // ruleset all pass.
-  platformAutomerge: true,
 
   packageRules: [
-    {
-      description: "Automerge minor/patch updates when CI is green; major bumps stay manual",
-      matchUpdateTypes: ["minor", "patch", "pin", "digest"],
-      automerge: true,
-      automergeType: "pr",
-      // The repository is squash-merge only.
-      automergeStrategy: "squash",
-    },
-    {
-      description: "Automerge all mise tool pin updates when CI is green",
-      matchManagers: ["mise"],
-      automerge: true,
-      automergeType: "pr",
-      automergeStrategy: "squash",
-    },
-    {
-      description: "Group Go module minor/patch updates to keep PR noise down",
-      matchManagers: ["gomod"],
-      matchUpdateTypes: ["minor", "patch"],
-      groupName: "go minor/patch",
-    },
-    {
-      description: "Group GitHub Actions updates to keep PR noise down",
-      matchManagers: ["github-actions"],
-      groupName: "github actions",
-    },
-    {
-      description: "Group base image updates to keep PR noise down",
-      matchManagers: ["dockerfile"],
-      groupName: "base images",
-    },
   ],
 }
