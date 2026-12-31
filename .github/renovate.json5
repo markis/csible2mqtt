@@ -1,6 +1,8 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
 
+  extends: ["config:recommended"],
+
   // Renovate is the single dependency bot for this repository. It handles:
   //   - Go modules (go.mod / go.sum)
   //   - GitHub Actions refs (.github/workflows/*)
@@ -12,6 +14,12 @@
   // it once the required checks (lint, test, build) required by the "main"
   // ruleset all pass.
   platformAutomerge: true,
+
+  // Self-hosted via .github/workflows/renovate.yml with a personal token.
+  // Commits carry this identity instead of the Renovate bot's.
+  gitAuthor: "Markis Taylor <m@rkis.net>",
+  platformCommit: "disabled",
+
 
   packageRules: [
     {
