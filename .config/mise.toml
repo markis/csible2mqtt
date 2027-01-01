@@ -1,12 +1,11 @@
-# Tool pins for local development and CI.
+# Tool pins for local development and CI: the single source of truth.
 #
-# Single source of truth: `jdx/mise-action` in .github/workflows/go.yml installs
-# exactly these versions, so `make lint` and CI run the same golangci-lint
-# build. Bump the version here only — never in the workflow.
-#
-# NOTE: Renovate's native mise manager opens bump PRs for these pins; it also
-# owns go.mod, GitHub Actions refs, and base images (see .github/renovate.json5).
+# CI (markis/.github hk-check.yml via .github/workflows/check.yml) installs
+# exactly these versions with jdx/mise-action and runs the steps in
+# .config/hk.pkl, so the pre-commit hook, `hk check` and CI agree. Bump
+# versions here only; Renovate's mise manager opens the bump PRs.
 [tools]
 # Keep in sync with the `go` directive in go.mod.
 go = "1.27.5"
 golangci-lint = "2.16.0"
+hk = "2.19.0"
